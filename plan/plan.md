@@ -41,8 +41,12 @@ See `feature.md` for cause, scope, decisions and acceptance criteria.
       reports failed *create* of a unique index, names `server.database.collection` and the index in
       description and data; in-process, stated in the XML docs. `UniqueIndexHealthCheckTests` (6, one
       against MongoDB with real duplicates). Full suite 1872 total, 1856 passed, 16 skipped, 0 failed.
-- [~] **5. Wrap-up for testing.** Full suite on both targets, push the branch, hand over for testing.
-      Docs and close-out follow once the fix is accepted.
+- [x] **5. Wrap-up for testing.** Full suite green on both targets (1872 / 1856 passed / 16 skipped / 0
+      failed), build 0 warnings. Branch pushed to `origin/fix/index-assurance-race` (`7a541ff`); no PR yet.
+- [ ] **6. Close-out (after the user accepts).** NuGet re-check; README + docs; `Requests.md` follow-up for
+      `Tharga.Team.MongoDB`; comment on #207; archive `feature.md` to `done/`; `git rm -r plan`;
+      `fix: index assurance race complete`; open the PR with `Closes #207`; minor version bump.
+      Also file the recheck-sweep finding (step 2) as its own issue, once the user agrees.
 
 ## Docs needed at close
 
@@ -53,5 +57,6 @@ See `feature.md` for cause, scope, decisions and acceptance criteria.
 
 ## Last session
 
-2026-11-29 — Branch created from `master` (`ed48db0`), #207 labelled `bug`, NuGet update committed,
-plan written. Next: confirm decisions D1–D3, then step 1 (failing tests).
+2026-11-29 — D1–D3 confirmed. Steps 0–5 done in one session: the race reproduced (16 of 16 duplicate
+inserts landed), fixed, startup pass and health check added, branch pushed. Next: the user tests from
+`origin/fix/index-assurance-race`; on their word, step 6 (close-out and PR).
