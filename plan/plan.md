@@ -17,9 +17,12 @@ See `feature.md` for cause, scope, decisions and acceptance criteria.
       (`firstFailure ??= e` when throwing) and rethrow it with `ExceptionDispatchInfo` after the loop and the
       index-updated event (D2). New test: a forced restore still throws `MongoCommandException` (code 11000)
       after building the other index. Full suite 1882 total, 1866 passed, 16 skipped, 0 failed.
-- [~] **4. Docs.** README *Index assurance at startup, and failed indexes*: drop the "does not currently
-      retry (#208)" line, describe the sweep (needs the monitor; set the interval to `null` to disable).
-- [ ] **5. Wrap-up for testing.** Full suite both targets, push the branch, hand over.
+- [x] **4. Docs.** README *Index assurance at startup, and failed indexes*: the "does not currently retry"
+      line is replaced by what the sweep does (interval, `null` to disable, does not hold writes, needs the
+      monitor), plus a paragraph that a reporting restore tries every index before it throws. No version
+      number in the text: the 2.22.0 release run is still waiting for approval, so this fix's version is open.
+      `docs/articles` has nothing on the sweep.
+- [~] **5. Wrap-up for testing.** Full suite both targets, push the branch, hand over.
 - [ ] **6. Close-out (after the user accepts).** Same sequence as #207: NuGet re-check, records, archive
       `feature.md` to `done/`, `git rm -r plan`, `fix: failed-index retry complete`, PR with `Closes #208`.
 
