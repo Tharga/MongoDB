@@ -1,4 +1,10 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Moq;
 using Tharga.MongoDB;
 using Tharga.MongoDB.Configuration;
 using Tharga.MongoDB.Internals;
@@ -11,9 +17,8 @@ namespace Tharga.MongoDB.Tests;
 /// <see cref="DatabaseOptions.AssureIndexAtStartup"/> and
 /// <see cref="DatabaseOptions.FailedIndexRecheckInterval"/> defaults,
 /// <see cref="IInitiationLibrary.ClearFailedIndex"/> semantics, and
-/// <see cref="IInitiationLibrary.GetCollectionsWithFailures"/> behaviour.
-/// The BackgroundService itself is exercised indirectly — the sweep code
-/// is a thin loop over the same primitives covered here.
+/// <see cref="IInitiationLibrary.GetCollectionsWithFailures"/> behaviour, and what one sweep tick asks the
+/// monitor to do. <see cref="FailedIndexRecheckSweepTests"/> runs a tick against MongoDB (#208).
 /// </summary>
 public class FailedIndexRecheckTests
 {
@@ -127,5 +132,51 @@ public class FailedIndexRecheckTests
         failures.Should().Contain(("server-1", "db-1", "coll-1"));
         failures.Should().Contain(("server-3", "db-3", "coll-3"));
         failures.Should().NotContain(("server-2", "db-2", "coll-2"));
+    }
+
+    [Fact]
+    public async Task Tick_WithNoFailures_RestoresNothing()
+    {
+        var monitor = new Mock<IDatabaseMonitor>();
+        monitor.Setup(x => x.GetCollectionsWithFailedIndices()).Returns([]);
+
+        await CreateSweep(monitor.Object).RunOnceAsync(CancellationToken.None);
+
+        monitor.Verify(x => x.RestoreIndexAsync(It.IsAny<CollectionInfo>(), It.IsAny<bool>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Tick_RestoresEachFailedCollection_Forced()
+    {
+        var first = Info("First");
+        var second = Info("Second");
+        var monitor = new Mock<IDatabaseMonitor>();
+        monitor.Setup(x => x.GetCollectionsWithFailedIndices()).Returns([first, second]);
+        monitor.Setup(x => x.RestoreIndexAsync(first, true)).ThrowsAsync(new InvalidOperationException("still failing"));
+
+        await CreateSweep(monitor.Object).RunOnceAsync(CancellationToken.None);
+
+        monitor.Verify(x => x.RestoreIndexAsync(first, true), Times.Once);
+        monitor.Verify(x => x.RestoreIndexAsync(second, true), Times.Once, "a collection that still fails must not stop the others");
+        monitor.Verify(x => x.RestoreIndexAsync(It.IsAny<CollectionInfo>(), false), Times.Never);
+    }
+
+    private static FailedIndexRecheckService CreateSweep(IDatabaseMonitor monitor)
+    {
+        return new FailedIndexRecheckService(monitor, Options.Create(new DatabaseOptions()), NullLogger<FailedIndexRecheckService>.Instance);
+    }
+
+    private static CollectionInfo Info(string collectionName)
+    {
+        return new CollectionInfo
+        {
+            ConfigurationName = "Default",
+            DatabaseName = "Db",
+            CollectionName = collectionName,
+            Server = Server,
+            Registration = Registration.Static,
+            EntityTypes = [],
+            CollectionType = null,
+        };
     }
 }
