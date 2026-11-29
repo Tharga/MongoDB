@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading.Tasks;
 using AwesomeAssertions;
 using Tharga.MongoDB;
 using Tharga.MongoDB.Internals;
@@ -23,6 +24,11 @@ public class InitiationLibraryTests
         var library = new InitiationLibrary();
         library.ShouldInitiate(Server, Database, Collection).Should().BeTrue("first call seeds the state");
         return library;
+    }
+
+    private static Task<bool> AssureAsync(InitiationLibrary library, bool force = false)
+    {
+        return library.AssureIndexAsync(Server, Database, Collection, () => Task.CompletedTask, force);
     }
 
     [Fact]
@@ -112,16 +118,16 @@ public class InitiationLibraryTests
     }
 
     [Fact]
-    public void RecheckInitiateIndex_AllowsRetry_WhenFailuresExist()
+    public async Task RecheckInitiateIndex_AllowsRetry_WhenFailuresExist()
     {
         var library = CreateInitiated();
-        library.ShouldInitiateIndex(Server, Database, Collection).Should().BeTrue("first index-assure call should proceed");
-        library.ShouldInitiateIndex(Server, Database, Collection).Should().BeFalse("second call should be short-circuited until something changes");
+        (await AssureAsync(library)).Should().BeTrue("first index-assure call should proceed");
+        (await AssureAsync(library)).Should().BeFalse("second call should be short-circuited until something changes");
 
         library.AddFailedInitiateIndex(Server, Database, Collection, IndexFailOperation.Create, "ix", "boom");
 
         library.RecheckInitiateIndex(Server, Database, Collection).Should().BeTrue();
-        library.ShouldInitiateIndex(Server, Database, Collection).Should().BeTrue("after a recheck, the next index-assure should proceed again");
+        (await AssureAsync(library)).Should().BeTrue("after a recheck, the next index-assure should proceed again");
     }
 
     [Fact]
@@ -133,17 +139,17 @@ public class InitiationLibraryTests
     }
 
     [Fact]
-    public void ResetIndexAssured_AllowsIndexAssureAgain_AndForgetsFailures()
+    public async Task ResetIndexAssured_AllowsIndexAssureAgain_AndForgetsFailures()
     {
         var library = CreateInitiated();
-        library.ShouldInitiateIndex(Server, Database, Collection).Should().BeTrue();
+        (await AssureAsync(library)).Should().BeTrue();
         library.AddFailedInitiateIndex(Server, Database, Collection, IndexFailOperation.Create, "ix", "boom");
 
         library.ResetIndexAssured(Server, Database, Collection);
 
         library.GetFailedIndices(Server, Database, Collection).Should().BeEmpty();
         library.ShouldInitiate(Server, Database, Collection).Should().BeFalse("the collection stays initiated");
-        library.ShouldInitiateIndex(Server, Database, Collection).Should().BeTrue("the next write must assure the indexes again");
+        (await AssureAsync(library)).Should().BeTrue("the next write must assure the indexes again");
     }
 
     [Fact]
