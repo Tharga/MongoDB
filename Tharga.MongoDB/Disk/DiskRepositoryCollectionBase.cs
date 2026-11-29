@@ -8,6 +8,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -2011,6 +2012,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         _logger?.LogDebug("Defined indices for collection {collection}: {indices}.", ProtectedCollectionName, string.Join(", ", indices.Select(x => x.Options.Name)));
 
         var hasChanged = false;
+        Exception firstFailure = null;
 
         //NOTE: Drop indexes not in list
         foreach (var indexName in existingIndexNames)
@@ -2028,7 +2030,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 catch (Exception e)
                 {
                     LogIndexOperationFailure(IndexFailOperation.Drop, indexName, e);
-                    if (throwOnException) throw;
+                    if (throwOnException) firstFailure ??= e;
                 }
             }
         }
@@ -2049,7 +2051,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 catch (Exception e)
                 {
                     LogIndexOperationFailure(IndexFailOperation.Create, index.Options.Name, e, index.Options.Unique == true);
-                    if (throwOnException) throw;
+                    if (throwOnException) firstFailure ??= e;
                 }
             }
         }
@@ -2064,6 +2066,8 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             };
             ((MongoDbServiceFactory)_mongoDbServiceFactory).OnIndexUpdatedEvent(this, new IndexUpdatedEventArgs(fingerprint));
         }
+
+        RethrowFirstFailure(firstFailure);
     }
 
     private async Task UpdateIndicesBySchemaAsync(IMongoCollection<TEntity> collection, bool throwOnException)
@@ -2101,6 +2105,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         }
 
         var hasChanged = false;
+        Exception firstFailure = null;
 
         //NOTE: Drop indexes not in list
         foreach (var indexName in UndeclaredIndexNames(existingIndiceModel, definedIndiceModel))
@@ -2116,7 +2121,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             catch (Exception e)
             {
                 LogIndexOperationFailure(IndexFailOperation.Drop, indexName, e);
-                if (throwOnException) throw;
+                if (throwOnException) firstFailure ??= e;
             }
         }
 
@@ -2139,7 +2144,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 catch (Exception e)
                 {
                     LogIndexOperationFailure(IndexFailOperation.Create, definedMeta.Name, e, definedMeta.IsUnique);
-                    if (throwOnException) throw;
+                    if (throwOnException) firstFailure ??= e;
                 }
             }
         }
@@ -2154,6 +2159,8 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             };
             ((MongoDbServiceFactory)_mongoDbServiceFactory).OnIndexUpdatedEvent(this, new IndexUpdatedEventArgs(fingerprint));
         }
+
+        RethrowFirstFailure(firstFailure);
     }
 
     private async Task UpdateIndicesByDropCreateAsync(IMongoCollection<TEntity> collection, bool throwOnException)
@@ -2176,6 +2183,8 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             .Where(x => !x.StartsWith("_id_"))
             .ToArray();
 
+        Exception firstFailure = null;
+
         //NOTE: Drop indexes not in list
         foreach (var indexName in existingIndexNames)
         {
@@ -2188,7 +2197,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             catch (Exception e)
             {
                 LogIndexOperationFailure(IndexFailOperation.Drop, indexName, e);
-                if (throwOnException) throw;
+                if (throwOnException) firstFailure ??= e;
             }
         }
 
@@ -2205,7 +2214,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             catch (Exception e)
             {
                 LogIndexOperationFailure(IndexFailOperation.Create, index.Options.Name, e, index.Options.Unique == true);
-                if (throwOnException) throw;
+                if (throwOnException) firstFailure ??= e;
             }
         }
 
@@ -2216,6 +2225,13 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             DatabaseName = DatabaseName
         };
         ((MongoDbServiceFactory)_mongoDbServiceFactory).OnIndexUpdatedEvent(this, new IndexUpdatedEventArgs(fingerprint));
+
+        RethrowFirstFailure(firstFailure);
+    }
+
+    private static void RethrowFirstFailure(Exception firstFailure)
+    {
+        if (firstFailure != null) ExceptionDispatchInfo.Capture(firstFailure).Throw();
     }
 
     #endregion
