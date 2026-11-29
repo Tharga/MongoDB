@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Tharga.MongoDB.Internals;
 
@@ -15,7 +16,6 @@ internal class InitiationLibrary : IInitiationLibrary
             $"{serverName}.{databaseName}.{collectionName}",
             new InitiationInfo
             {
-                IndexAssured = false,
                 ServerName = serverName,
                 DatabaseName = databaseName,
                 CollectionName = collectionName,
@@ -27,14 +27,11 @@ internal class InitiationLibrary : IInitiationLibrary
         _initiated.TryRemove($"{serverName}.{databaseName}.{collectionName}", out _);
     }
 
-    public bool ShouldInitiateIndex(string serverName, string databaseName, string collectionName)
+    public Task<bool> AssureIndexAsync(string serverName, string databaseName, string collectionName, Func<Task> assure, bool force = false)
     {
-        if (!_initiated.TryGetValue($"{serverName}.{databaseName}.{collectionName}", out var initiationInfo)) throw new InvalidOperationException($"Always call {nameof(ShouldInitiate)} before calling {nameof(ShouldInitiateIndex)}.");
+        if (!_initiated.TryGetValue($"{serverName}.{databaseName}.{collectionName}", out var initiationInfo)) throw new InvalidOperationException($"Always call {nameof(ShouldInitiate)} before calling {nameof(AssureIndexAsync)}.");
 
-        if (initiationInfo.IndexAssured) return false;
-
-        var updated = initiationInfo with { IndexAssured = true };
-        return _initiated.TryUpdate($"{serverName}.{databaseName}.{collectionName}", updated, initiationInfo);
+        return initiationInfo.IndexAssurance.RunAsync(assure, force);
     }
 
     public void ResetIndexAssured(string serverName, string databaseName, string collectionName)
@@ -42,14 +39,17 @@ internal class InitiationLibrary : IInitiationLibrary
         var key = $"{serverName}.{databaseName}.{collectionName}";
         while (_initiated.TryGetValue(key, out var initiationInfo))
         {
-            var reset = initiationInfo with { IndexAssured = false, FailedIndices = new() };
-            if (_initiated.TryUpdate(key, reset, initiationInfo)) return;
+            var reset = initiationInfo with { FailedIndices = new() };
+            if (!_initiated.TryUpdate(key, reset, initiationInfo)) continue;
+
+            initiationInfo.IndexAssurance.Reset();
+            return;
         }
     }
 
     public void AddFailedInitiateIndex(string serverName, string databaseName, string collectionName, IndexFailOperation operation, string indexName, string errorMessage)
     {
-        if (!_initiated.TryGetValue($"{serverName}.{databaseName}.{collectionName}", out var initiationInfo)) throw new InvalidOperationException($"Always call {nameof(ShouldInitiate)} before calling {nameof(ShouldInitiateIndex)}.");
+        if (!_initiated.TryGetValue($"{serverName}.{databaseName}.{collectionName}", out var initiationInfo)) throw new InvalidOperationException($"Always call {nameof(ShouldInitiate)} before calling {nameof(AddFailedInitiateIndex)}.");
 
         // ConcurrentDictionary's indexer is upsert — idempotent on the (op, name) key,
         // overwrites the latest error message every time.
@@ -61,8 +61,7 @@ internal class InitiationLibrary : IInitiationLibrary
         if (!_initiated.TryGetValue($"{serverName}.{databaseName}.{collectionName}", out var initiationInfo)) return false;
         if (initiationInfo.FailedIndices.IsEmpty) return false;
 
-        var updated = initiationInfo with { IndexAssured = false };
-        _ = _initiated.TryUpdate($"{serverName}.{databaseName}.{collectionName}", updated, initiationInfo);
+        initiationInfo.IndexAssurance.RequestRecheck();
         return true;
     }
 

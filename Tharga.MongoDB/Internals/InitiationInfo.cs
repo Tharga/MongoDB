@@ -4,7 +4,7 @@ namespace Tharga.MongoDB.Internals;
 
 internal record InitiationInfo
 {
-    public bool IndexAssured { get; set; }
+    public IndexAssurance IndexAssurance { get; init; } = new();
     public long? VirtualCount { get; set; }
 
     // Components of the outer dictionary's key, stored here so the library can enumerate

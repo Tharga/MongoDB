@@ -1,0 +1,44 @@
+# Plan: index assurance race (#207)
+
+See `feature.md` for cause, scope, decisions and acceptance criteria.
+
+## Steps
+
+- [x] **0. NuGet update** — `aa2b7d4 chore(deps): nuget update`. Snappier 1.3.1→1.3.3, SourceLink
+      10.0.404→11.0.100 (CI builds on the .NET 11 SDK), Swashbuckle 10.3.1→11.0.1 (HostSample, defaults
+      only). Not taken: MongoDB.Driver held at 3.9.0 (#158); Microsoft.Extensions 11.0.0 stays off
+      net10.0 and the .NET 10 samples. Build 0 warnings; 1830 tests, 1814 passed, 16 skipped, 0 failed.
+- [x] **1. Failing tests first.** `IndexAssuranceRaceTests`: 16 concurrent same-key inserts into a missing
+      `CreateOnAdd` collection with a unique index; the same after a drop; the same across two factories
+      with separate `InitiationLibrary` instances on one database. On the old code all three failed on
+      every run: all 16 inserts landed (`found 16L`), reproducing #207 exactly.
+- [x] **2. Awaitable assurance.** New `Internals/IndexAssurance` holds the per-collection state:
+      the first assurance (and the first after `ResetIndexAssured`) is a shared task every caller awaits.
+      `IInitiationLibrary.ShouldInitiateIndex` is replaced by `AssureIndexAsync(..., Func<Task> assure,
+      bool force)`; `InitiationInfo.IndexAssured` is gone. Recheck and forced runs do not hold other
+      callers (D1); a forced run waits for a first assurance in progress so two never overlap. A failed
+      assurance resets and its waiters get the exception (D2). `IndexAssuranceTests` (8 unit tests);
+      `InitiationLibraryTests` moved off the removed method. Race tests green 10/10 across both targets;
+      full suite 1852 total, 1836 passed, 16 skipped, 0 failed.
+      **Found on the way, not in scope:** `FailedIndexRecheckService` never retries anything.
+      Nothing in production calls `RecheckInitiateIndex`, so its `RestoreIndexAsync(force: false)` reaches
+      an already-assured collection and returns. Behaviour kept as is; to be filed as its own issue.
+- [~] **3. Startup pass.** `AssureIndexAtStartup` also covers registered static collections missing from the
+      database that declare a unique index (from the monitor's static registrations). Check what the pass
+      does when the monitor is disabled. Tests.
+- [ ] **4. Visible failure.** `IndexFailure.IsUnique` recorded at failure time; opt-in health check for
+      failed unique indexes, separate registration (D3). Tests.
+- [ ] **5. Wrap-up for testing.** Full suite on both targets, push the branch, hand over for testing.
+      Docs and close-out follow once the fix is accepted.
+
+## Docs needed at close
+
+- `README.md`: health checks section (new index check); `AssureIndexAtStartup` now covers missing
+  collections with a unique index; note that concurrent first writes wait for index assurance.
+- `docs/articles/getting-started.md` / `monitoring.md`: same content where they cover health checks and
+  startup index assurance (check which one does).
+
+## Last session
+
+2026-11-29 — Branch created from `master` (`ed48db0`), #207 labelled `bug`, NuGet update committed,
+plan written. Next: confirm decisions D1–D3, then step 1 (failing tests).

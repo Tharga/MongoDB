@@ -1641,21 +1641,10 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             return false;
         }
 
-        if (forceAssure || _initiationLibrary.ShouldInitiateIndex(ServerName, DatabaseName, ProtectedCollectionName))
-        {
-            //_logger?.LogTrace($"Assure index for collection {{collection}} in {{repositoryType}}. [action: Database, operation: {nameof(CleanAsync)}]", ProtectedCollectionName, "DiskRepository");
-
-            //Not sure why this index should be created like this. Trying to disable.
-            //await collection.Indexes.CreateOneAsync(new CreateIndexModel<TEntity>(Builders<TEntity>.IndexKeys.Ascending(x => x.Id).Ascending("_t"), new CreateIndexOptions()));
-
-            // When mode is Disabled but a forced restore is requested, fall back to BySchema
-            // so indexes are created/restored without requiring configured names.
-            var effectiveMode = assureIndexMode == AssureIndexMode.Disabled ? AssureIndexMode.BySchema : assureIndexMode;
-            await UpdateIndicesAsync(collection, effectiveMode, throwOnException);
-            return true;
-        }
-
-        return false;
+        // When mode is Disabled but a forced restore is requested, fall back to BySchema
+        // so indexes are created/restored without requiring configured names.
+        var effectiveMode = assureIndexMode == AssureIndexMode.Disabled ? AssureIndexMode.BySchema : assureIndexMode;
+        return await _initiationLibrary.AssureIndexAsync(ServerName, DatabaseName, ProtectedCollectionName, () => UpdateIndicesAsync(collection, effectiveMode, throwOnException), forceAssure);
     }
 
     internal async Task<IEnumerable<string[]>> GetIndexBlockers(IMongoCollection<TEntity> collection, string indexName)
