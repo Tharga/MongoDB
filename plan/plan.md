@@ -22,11 +22,14 @@ See `feature.md` for cause, scope, decisions and acceptance criteria.
       monitor), plus a paragraph that a reporting restore tries every index before it throws. No version
       number in the text: the 2.22.0 release run is still waiting for approval, so this fix's version is open.
       `docs/articles` has nothing on the sweep.
-- [~] **5. Wrap-up for testing.** Full suite both targets, push the branch, hand over.
+- [x] **5. Wrap-up for testing.** Full suite green on both targets (1882 / 1866 passed / 16 skipped /
+      0 failed), build 0 warnings. Branch pushed to `origin/fix/failed-index-recheck-retry`; no PR yet.
 - [ ] **6. Close-out (after the user accepts).** Same sequence as #207: NuGet re-check, records, archive
       `feature.md` to `done/`, `git rm -r plan`, `fix: failed-index retry complete`, PR with `Closes #208`.
 
 ## Last session
 
-2026-11-29 — #209 (#207) merged as `37fef2e`; 2.22.0 release run in progress. Branch
-`fix/failed-index-recheck-retry` created from it, plan written. Next: confirm D1–D3, then step 1.
+2026-11-29 — #209 (#207) merged as `37fef2e`; its 2.22.0 release run is waiting for manual approval of the
+`release` environment. D1–D3 confirmed; steps 0–5 done, branch pushed. Next: the user tests from
+`origin/fix/failed-index-recheck-retry`; on their word, step 6 (close-out and PR). At close-out, also
+correct the Tharga.Team follow-up in `Requests.md`, which says the hourly retry does not retry.
