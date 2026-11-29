@@ -611,6 +611,8 @@ To drop an empty collection, such as a per-part collection that is no longer use
 
 When a collection is dropped (`DropCollectionAsync` or `DropIfEmptyAsync`), the next write from the same process assures its declared indexes again before the document is written.
 
+Writes wait for that assurance. The first write to a collection in a process (and the first after a drop) builds its declared indexes, and every concurrent write waits for it, so a unique index is in place before any document lands. Insert-if-missing code that relies on a unique index to let one caller win therefore also holds on a collection that does not exist yet. Before 2.22 the concurrent writes went ahead at once, and duplicates could land before the index existed (#207).
+
 To automatically register known types when using multiple types in the same collection, provide a value for `Types`.
 
 Override `GetExceptionLogLevel` to choose how an exception from a database operation is logged. The library logs it before the exception reaches your code, so an exception you expect and handle — a duplicate-key error from a unique index used to detect a lost race, say — would otherwise show up as an Error. Return `LogLevel.None` to skip the entry. The exception is still thrown and the call still appears in the monitor. By default connection, timeout and paused-pool errors log at Warning and everything else at Error. Lockable collections can override it the same way.
@@ -649,6 +651,14 @@ Index assurance runs lazily — the first access to a collection triggers it. Fo
 - **MCP:** call the `mongodb.restore_all_indexes` tool via `Tharga.MongoDB.Mcp`. Optional `configurationName` / `databaseName` arguments narrow the scope.
 
 The helper is **not** auto-run on app startup — keep timing under your own control.
+
+#### Index assurance at startup, and failed indexes
+
+Set `DatabaseOptions.AssureIndexAtStartup = true` to assure indexes when `UseMongoDB` runs instead of on first access:
+- Every registered static collection that declares a **unique** index and does not exist yet is created with its declared indexes. Other missing collections keep their `CreateCollectionStrategy`.
+- Every static collection that exists is assured through the monitor. This part needs the monitor enabled; with it disabled only the missing unique-index collections are handled.
+
+An index that fails to build (for example a unique index on a collection that already holds duplicates) is logged and recorded, not thrown. `GetFailedIndices()` on the collection lists the failures, with `IsUnique` set for a declared unique index, and the [unique-index health check](#health--readiness-endpoint) reports them. After fixing the cause, re-apply with `IDatabaseMonitor.TouchAsync`, `RestoreIndexAsync(collectionInfo, force: true)` or the helpers above. The periodic retry behind `DatabaseOptions.FailedIndexRecheckInterval` does not currently retry anything (#208).
 
 ### MongoUrl Builder
 The `MongoUrl` is created by a built in implementation of `IMongoUrlBuilder`. It takes the raw version and parses variables to build `MongoUrl`.
@@ -758,6 +768,15 @@ app.UseMongoDB(o =>
 builder.Services.AddHealthChecks()
     .AddMongoDb(name: "mongodb", tags: ["ready"]);   // live = true re-probes per call and auto-recovers
 ```
+
+A second opt-in check reports declared unique indexes that failed to create in this process. Such a collection has no uniqueness constraint until the index is built, typically after the duplicates in it are removed. It reports `Degraded` by default and names the collection and index:
+
+```csharp
+builder.Services.AddHealthChecks()
+    .AddMongoDbUniqueIndexes();   // name "mongodb-unique-indexes"; failureStatus defaults to Degraded
+```
+
+Failures are tracked per process, so each instance of a scaled-out host reports what it has seen itself.
 
 Or read it directly:
 

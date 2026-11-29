@@ -71,6 +71,8 @@ protected override LogLevel GetExceptionLogLevel(Exception exception, string ope
 }
 ```
 
+The pattern also holds on a collection that does not exist yet: concurrent first writes wait until the collection's declared indexes are built, so the unique index is in place before any of them lands (since 2.22). To see a unique index that could not be built, register the opt-in check `services.AddHealthChecks().AddMongoDbUniqueIndexes()`.
+
 ## Inject and use it
 
 ```csharp
