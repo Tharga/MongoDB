@@ -42,26 +42,31 @@ internal sealed class FailedIndexRecheckService : BackgroundService
 
             try
             {
-                var failed = _databaseMonitor.GetCollectionsWithFailedIndices();
-                if (failed.Count == 0) continue;
-
-                foreach (var info in failed)
-                {
-                    if (stoppingToken.IsCancellationRequested) return;
-                    try
-                    {
-                        await _databaseMonitor.RestoreIndexAsync(info, force: false);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger?.LogDebug(ex, "Failed-index recheck sweep: retry threw for {Configuration}.{Database}.{Collection}.",
-                            info.ConfigurationName, info.DatabaseName, info.CollectionName);
-                    }
-                }
+                await RunOnceAsync(stoppingToken);
             }
             catch (Exception ex)
             {
                 _logger?.LogDebug(ex, "Failed-index recheck sweep tick threw — will retry on next interval.");
+            }
+        }
+    }
+
+    internal async Task RunOnceAsync(CancellationToken stoppingToken)
+    {
+        var failed = _databaseMonitor.GetCollectionsWithFailedIndices();
+        if (failed.Count == 0) return;
+
+        foreach (var info in failed)
+        {
+            if (stoppingToken.IsCancellationRequested) return;
+            try
+            {
+                await _databaseMonitor.RestoreIndexAsync(info, force: true);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Failed-index recheck sweep: retry threw for {Configuration}.{Database}.{Collection}.",
+                    info.ConfigurationName, info.DatabaseName, info.CollectionName);
             }
         }
     }

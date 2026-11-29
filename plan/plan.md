@@ -1,0 +1,29 @@
+# Plan: failed-index retry (#208)
+
+See `feature.md` for cause, scope, decisions and acceptance criteria.
+
+## Steps
+
+- [x] **0. NuGet update** — nothing to apply: `dotnet outdated` lists only `MongoDB.Driver` 3.9.0 → 3.14.1,
+      held for Cosmos DB server 4.2 (#158). No commit.
+- [x] **1. Failing tests first.** `FailedIndexRecheckService.RunOnceAsync` extracted from the loop (no
+      behaviour change). `FailedIndexRecheckSweepTests` (Database): a real `DatabaseMonitor` over the real
+      factory, mocked cache and provider, one tick per test. `FailedIndexRecheckTests` gained two mocked-monitor
+      tick tests (no database). On the old code three failed: the index was never created (`{"_id_"}` only),
+      and the restore was called with `force: false`.
+- [x] **2. Sweep retries.** `RestoreIndexAsync(info, force: true)` (D1). Single-index tick test green; the
+      two-index one still failed, as expected, on the first-failure abort.
+- [x] **3. Attempt all, then throw.** The three `UpdateIndicesBy*Async` loops record the first failure
+      (`firstFailure ??= e` when throwing) and rethrow it with `ExceptionDispatchInfo` after the loop and the
+      index-updated event (D2). New test: a forced restore still throws `MongoCommandException` (code 11000)
+      after building the other index. Full suite 1882 total, 1866 passed, 16 skipped, 0 failed.
+- [~] **4. Docs.** README *Index assurance at startup, and failed indexes*: drop the "does not currently
+      retry (#208)" line, describe the sweep (needs the monitor; set the interval to `null` to disable).
+- [ ] **5. Wrap-up for testing.** Full suite both targets, push the branch, hand over.
+- [ ] **6. Close-out (after the user accepts).** Same sequence as #207: NuGet re-check, records, archive
+      `feature.md` to `done/`, `git rm -r plan`, `fix: failed-index retry complete`, PR with `Closes #208`.
+
+## Last session
+
+2026-11-29 — #209 (#207) merged as `37fef2e`; 2.22.0 release run in progress. Branch
+`fix/failed-index-recheck-retry` created from it, plan written. Next: confirm D1–D3, then step 1.
