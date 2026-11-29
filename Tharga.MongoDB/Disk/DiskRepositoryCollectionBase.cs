@@ -1939,6 +1939,15 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         };
     }
 
+    internal override async Task<bool> AssureMissingUniqueIndexAsync()
+    {
+        if (!DeclaresUniqueIndex()) return false;
+        if (await _mongoDbService.DoesCollectionExist(ProtectedCollectionName)) return false;
+
+        var collection = (await FetchCollectionAsync()).Value;
+        return await AssureIndex(collection);
+    }
+
     private bool DeclaresUniqueIndex()
     {
         return (CoreIndices ?? []).Concat(Indices ?? []).Any(x => x?.Options?.Unique == true);

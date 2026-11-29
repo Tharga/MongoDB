@@ -314,6 +314,11 @@ public class LockableRepositoryCollectionBase<TEntity, TKey> : RepositoryCollect
         return Disk.AssureIndex(collection, forceAssure, throwOnException);
     }
 
+    internal override Task<bool> AssureMissingUniqueIndexAsync()
+    {
+        return Disk.AssureMissingUniqueIndexAsync();
+    }
+
     internal override Task<(int Before, int After)> DropIndex(IMongoCollection<TEntity> collection)
     {
         return Disk.DropIndex(collection);

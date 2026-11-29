@@ -457,6 +457,8 @@ public static class MongoDbRegistrationExtensions
         {
             var task = Task.Run(async () =>
             {
+                await StartupIndexAssurance.AssureMissingUniqueIndexesAsync(app.Services, mongoDbInstance, o.Logger);
+
                 try
                 {
                     var monitor = app.Services.GetService<IDatabaseMonitor>();

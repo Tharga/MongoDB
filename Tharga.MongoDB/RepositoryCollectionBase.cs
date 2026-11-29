@@ -20,6 +20,12 @@ public abstract class RepositoryCollectionBase
     public abstract string CollectionName { get; }
     public abstract string ConfigurationName { get; }
 
+    /// <summary>
+    /// When the collection declares a unique index and does not exist yet, creates it with its declared indexes,
+    /// so first writes cannot run before the unique index exists. Returns true when it did.
+    /// </summary>
+    internal abstract Task<bool> AssureMissingUniqueIndexAsync();
+
     internal void InvokeAction(ActionEventArgs.ActionData actionData, ActionEventArgs.ContextData contextData)
     {
         ActionEvent?.Invoke(this, new ActionEventArgs(actionData, contextData));

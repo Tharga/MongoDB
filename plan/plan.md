@@ -23,10 +23,17 @@ See `feature.md` for cause, scope, decisions and acceptance criteria.
       **Found on the way, not in scope:** `FailedIndexRecheckService` never retries anything.
       Nothing in production calls `RecheckInitiateIndex`, so its `RestoreIndexAsync(force: false)` reaches
       an already-assured collection and returns. Behaviour kept as is; to be filed as its own issue.
-- [~] **3. Startup pass.** `AssureIndexAtStartup` also covers registered static collections missing from the
-      database that declare a unique index (from the monitor's static registrations). Check what the pass
-      does when the monitor is disabled. Tests.
-- [ ] **4. Visible failure.** `IndexFailure.IsUnique` recorded at failure time; opt-in health check for
+- [x] **3. Startup pass.** New `Internals/StartupIndexAssurance.AssureMissingUniqueIndexesAsync` runs first
+      in the `AssureIndexAtStartup` task: for each registered static collection (same "no ctor takes
+      `DatabaseContext`" rule as the monitor), resolved in its own scope, it calls the new internal
+      `RepositoryCollectionBase.AssureMissingUniqueIndexAsync()` (Disk; Lockable delegates), which creates a
+      missing collection with its indexes only when it declares a unique index. It does not need the monitor.
+      `StartupIndexAssuranceTests` (4). Shared test helper `Support/TestMongoDbServiceFactory`. Full suite
+      1860 total, 1844 passed, 16 skipped, 0 failed.
+      **Monitor disabled:** the existing monitor-based pass does nothing then (`DatabaseNullMonitor` lists no
+      collections), so existing collections get no startup assurance. Pre-existing; left as is, worth noting
+      in the docs. The new missing-collection pass runs either way.
+- [~] **4. Visible failure.** `IndexFailure.IsUnique` recorded at failure time; opt-in health check for
       failed unique indexes, separate registration (D3). Tests.
 - [ ] **5. Wrap-up for testing.** Full suite on both targets, push the branch, hand over for testing.
       Docs and close-out follow once the fix is accepted.
