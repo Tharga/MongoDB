@@ -33,9 +33,15 @@ See `feature.md` for cause, scope, decisions and acceptance criteria.
       **Monitor disabled:** the existing monitor-based pass does nothing then (`DatabaseNullMonitor` lists no
       collections), so existing collections get no startup assurance. Pre-existing; left as is, worth noting
       in the docs. The new missing-collection pass runs either way.
-- [~] **4. Visible failure.** `IndexFailure.IsUnique` recorded at failure time; opt-in health check for
-      failed unique indexes, separate registration (D3). Tests.
-- [ ] **5. Wrap-up for testing.** Full suite on both targets, push the branch, hand over for testing.
+- [x] **4. Visible failure.** `IndexFailure.IsUnique` (public, `init`, default false), passed from the three
+      create-failure sites (ByName / BySchema / DropCreate) through `LogIndexOperationFailure` to
+      `AddFailedInitiateIndex(..., bool isUnique = false)`; `InitiationInfo.FailedIndices` now stores the
+      `IndexFailure` itself. New public `MongoDbUniqueIndexHealthCheck` and
+      `AddMongoDbUniqueIndexes(name = "mongodb-unique-indexes", failureStatus = Degraded, tags)` (D3):
+      reports failed *create* of a unique index, names `server.database.collection` and the index in
+      description and data; in-process, stated in the XML docs. `UniqueIndexHealthCheckTests` (6, one
+      against MongoDB with real duplicates). Full suite 1872 total, 1856 passed, 16 skipped, 0 failed.
+- [~] **5. Wrap-up for testing.** Full suite on both targets, push the branch, hand over for testing.
       Docs and close-out follow once the fix is accepted.
 
 ## Docs needed at close

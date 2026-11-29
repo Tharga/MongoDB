@@ -2,6 +2,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using System.Collections.Generic;
 using Tharga.MongoDB;
 using Tharga.MongoDB.HealthChecks;
+using Tharga.MongoDB.Internals;
 
 // ReSharper disable once CheckNamespace -- placed in the DI namespace so AddMongoDb() surfaces
 // next to AddHealthChecks()/AddCheck() without an extra using.
@@ -38,6 +39,31 @@ public static class MongoDbHealthCheckExtensions
             name,
             sp => new MongoDbHealthCheck(sp.GetRequiredService<IMongoDbConnectivityState>(), live),
             failureStatus,
+            tags));
+    }
+
+    /// <summary>
+    /// Adds a health check that reports declared unique indexes that failed to create in this process, for
+    /// example because the collection already holds duplicates. Opt-in:
+    /// <c>services.AddHealthChecks().AddMongoDbUniqueIndexes()</c>. Requires that <c>AddMongoDB</c> has been
+    /// called.
+    /// </summary>
+    /// <param name="builder">The health-checks builder.</param>
+    /// <param name="name">The health-check registration name. Default <c>"mongodb-unique-indexes"</c>.</param>
+    /// <param name="failureStatus">
+    /// The status reported when a unique index has failed. Default (null) is <see cref="HealthStatus.Degraded"/>.
+    /// </param>
+    /// <param name="tags">Optional tags for filtering.</param>
+    public static IHealthChecksBuilder AddMongoDbUniqueIndexes(
+        this IHealthChecksBuilder builder,
+        string name = "mongodb-unique-indexes",
+        HealthStatus? failureStatus = null,
+        IEnumerable<string> tags = null)
+    {
+        return builder.Add(new HealthCheckRegistration(
+            name,
+            sp => new MongoDbUniqueIndexHealthCheck(sp.GetRequiredService<IInitiationLibrary>()),
+            failureStatus ?? HealthStatus.Degraded,
             tags));
     }
 }

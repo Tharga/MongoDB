@@ -14,9 +14,8 @@ internal record InitiationInfo
     public string DatabaseName { get; init; }
     public string CollectionName { get; init; }
 
-    // Keyed by (Operation, IndexName); value is the latest error message from the
-    // most recent failure of that operation+name in this process. ConcurrentDictionary
-    // makes AddFailedInitiateIndex idempotent on the key and gives O(1) lookup for
-    // the "already-known?" check that drives log severity downgrade on retries.
-    public ConcurrentDictionary<(IndexFailOperation Operation, string Name), string> FailedIndices { get; set; } = new();
+    // Keyed by (Operation, IndexName); value is the most recent failure of that operation+name
+    // in this process. ConcurrentDictionary makes AddFailedInitiateIndex idempotent on the key
+    // and gives O(1) lookup for the "already-known?" check that drives log severity downgrade on retries.
+    public ConcurrentDictionary<(IndexFailOperation Operation, string Name), IndexFailure> FailedIndices { get; set; } = new();
 }

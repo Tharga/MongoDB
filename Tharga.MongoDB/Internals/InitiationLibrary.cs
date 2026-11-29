@@ -47,13 +47,13 @@ internal class InitiationLibrary : IInitiationLibrary
         }
     }
 
-    public void AddFailedInitiateIndex(string serverName, string databaseName, string collectionName, IndexFailOperation operation, string indexName, string errorMessage)
+    public void AddFailedInitiateIndex(string serverName, string databaseName, string collectionName, IndexFailOperation operation, string indexName, string errorMessage, bool isUnique = false)
     {
         if (!_initiated.TryGetValue($"{serverName}.{databaseName}.{collectionName}", out var initiationInfo)) throw new InvalidOperationException($"Always call {nameof(ShouldInitiate)} before calling {nameof(AddFailedInitiateIndex)}.");
 
         // ConcurrentDictionary's indexer is upsert — idempotent on the (op, name) key,
         // overwrites the latest error message every time.
-        initiationInfo.FailedIndices[(operation, indexName)] = errorMessage;
+        initiationInfo.FailedIndices[(operation, indexName)] = new IndexFailure { Operation = operation, Name = indexName, LastErrorMessage = errorMessage, IsUnique = isUnique };
     }
 
     public bool RecheckInitiateIndex(string serverName, string databaseName, string collectionName)
@@ -68,9 +68,7 @@ internal class InitiationLibrary : IInitiationLibrary
     public IReadOnlyList<IndexFailure> GetFailedIndices(string serverName, string databaseName, string collectionName)
     {
         if (!_initiated.TryGetValue($"{serverName}.{databaseName}.{collectionName}", out var initiationInfo)) return [];
-        return initiationInfo.FailedIndices
-            .Select(kvp => new IndexFailure { Operation = kvp.Key.Operation, Name = kvp.Key.Name, LastErrorMessage = kvp.Value })
-            .ToArray();
+        return initiationInfo.FailedIndices.Values.ToArray();
     }
 
     public void ClearFailedIndex(string serverName, string databaseName, string collectionName, IndexFailOperation operation, string indexName)

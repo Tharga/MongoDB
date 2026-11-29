@@ -35,9 +35,10 @@ public interface IInitiationLibrary
     /// <summary>
     /// Records that the given index operation failed for this collection. Idempotent on
     /// (operation, name); repeated calls overwrite the captured <paramref name="errorMessage"/>
-    /// with the latest one so consumers see the most recent reason.
+    /// with the latest one so consumers see the most recent reason. <paramref name="isUnique"/> marks a
+    /// declared unique index, which is what the unique-index health check reports.
     /// </summary>
-    void AddFailedInitiateIndex(string serverName, string databaseName, string collectionName, IndexFailOperation operation, string indexName, string errorMessage);
+    void AddFailedInitiateIndex(string serverName, string databaseName, string collectionName, IndexFailOperation operation, string indexName, string errorMessage, bool isUnique = false);
 
     /// <summary>
     /// Returns true when this collection has at least one failed index recorded, and then lets the next

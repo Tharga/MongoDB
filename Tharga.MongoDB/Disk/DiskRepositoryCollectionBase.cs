@@ -1444,7 +1444,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
     /// promote every retry into the AppExceptions table — Florida's #58/day noise
     /// in `Requests.md` (2026-05-13) was the motivating case.
     /// </summary>
-    private void LogIndexOperationFailure(IndexFailOperation operation, string indexName, Exception exception)
+    private void LogIndexOperationFailure(IndexFailOperation operation, string indexName, Exception exception, bool isUnique = false)
     {
         var alreadyKnown = _initiationLibrary
             .GetFailedIndices(ServerName, DatabaseName, ProtectedCollectionName)
@@ -1463,7 +1463,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 verb, indexName, ProtectedCollectionName, exception.Message);
         }
 
-        _initiationLibrary.AddFailedInitiateIndex(ServerName, DatabaseName, ProtectedCollectionName, operation, indexName, exception.Message);
+        _initiationLibrary.AddFailedInitiateIndex(ServerName, DatabaseName, ProtectedCollectionName, operation, indexName, exception.Message, isUnique);
     }
 
     /// <summary>
@@ -2048,7 +2048,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 }
                 catch (Exception e)
                 {
-                    LogIndexOperationFailure(IndexFailOperation.Create, index.Options.Name, e);
+                    LogIndexOperationFailure(IndexFailOperation.Create, index.Options.Name, e, index.Options.Unique == true);
                     if (throwOnException) throw;
                 }
             }
@@ -2138,7 +2138,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 }
                 catch (Exception e)
                 {
-                    LogIndexOperationFailure(IndexFailOperation.Create, definedMeta.Name, e);
+                    LogIndexOperationFailure(IndexFailOperation.Create, definedMeta.Name, e, definedMeta.IsUnique);
                     if (throwOnException) throw;
                 }
             }
@@ -2204,7 +2204,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             }
             catch (Exception e)
             {
-                LogIndexOperationFailure(IndexFailOperation.Create, index.Options.Name, e);
+                LogIndexOperationFailure(IndexFailOperation.Create, index.Options.Name, e, index.Options.Unique == true);
                 if (throwOnException) throw;
             }
         }
