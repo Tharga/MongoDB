@@ -271,12 +271,12 @@ else
             .ToArray();
         _showConfiguration = _all.Select(x => x.Fingerprint.ConfigurationName).Distinct().Count() > 1;
         _showDatabase = _all.Select(x => x.Fingerprint.DatabaseName).Distinct().Count() > 1;
-        StateHasChanged();
     }
 
     public async Task RefreshAsync()
     {
         await ReloadDataAsync();
+        StateHasChanged();
     }
 
     private async Task ShowCallDialog(CallInfo context)
