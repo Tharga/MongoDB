@@ -42,3 +42,5 @@ See `feature.md` for scope and acceptance criteria.
 ## Notes
 
 ## Last session
+
+2026-12-21: steps 0–6 done in six commits on `fix/reported-issues-2026-12` (package update, #206, #212, #205, #211, docs). Not pushed. Next: the user decides 2.22.1 vs 2.23.0 (see step 7), then push, the user tests from the branch, then close-out: re-run `dotnet outdated`, archive `feature.md` to the Plan directory `done/reported-issues-2026-12.md`, `git rm -r plan`, `fix: reported issues 2026-12 complete`, open the PR with `Closes #205 #206 #211 #212`, and comment on each issue (public repo: confirm the text first). #178's `ILocalStorageService` half is done by the Tharga.Blazor 3.0 bump; its chart-axis half is still open.
