@@ -33,8 +33,11 @@ See `feature.md` for scope and acceptance criteria.
   - `ConfigurationTests` passed a different environment per theory case only to dodge the static cache; it now passes its own cache.
   - 966 passed / 8 skipped per framework.
 - [x] 5. Full suite on net10.0 and net11.0 — run before every commit; last: 966 passed / 8 skipped on each, 0 warnings.
-- [~] 6. Docs check (README, `docs/`)
-- [ ] 7. Push branch, ask the user to test
+- [x] 6. Docs check (README, `docs/`)
+  - #212 changes documented behaviour: one paragraph under README *Monitor* and `docs/articles/monitoring.md` (invalid names never persisted; stored ones skipped with a warning and removed; "before 2.22.1" — CI computes 2.22.<next patch> from `MAJOR_MINOR: '2.22'`).
+  - #205, #206, #211: fixes to behaviour the docs already describe correctly; nothing documented the static cache or its workaround. Blazor 3.0: no doc mentions `ILocalStorageService`. Nothing else to change.
+- [~] 7. Push branch, ask the user to test
+  - Open question for the user: Tharga.MongoDB.Blazor now pulls Tharga.Blazor 3.0.0, which stops registering `ILocalStorageService`. A host that injected it only through `AddThargaBlazor` must add Blazored.LocalStorage itself. Shared rule: suggest a minor bump when compatibility breaks → 2.23 (`MAJOR_MINOR` in build.yml, and the "before 2.22.1" docs line).
 
 ## Notes
 
