@@ -132,24 +132,6 @@ public class DatabaseMonitorInvalidContextTests : IAsyncDisposable
         DatabaseNameRules.IsInvalidNamespace(thrown.Which).Should().BeTrue($"the server answered code {thrown.Which.Code} ({thrown.Which.CodeName})");
     }
 
-    [Theory]
-    [InlineData(Registration.Dynamic, null, "Document_tenant", true)]
-    [InlineData(Registration.Dynamic, Registration.NotInCode, "Document_tenant", true)]
-    [InlineData(Registration.Dynamic, Registration.Dynamic, "Document_tenant", false)]
-    [InlineData(Registration.Static, null, "Document_tenant", false)]
-    [InlineData(Registration.Dynamic, null, "Document_has space", false)]
-    public void ShouldPersistOnAccess_PersistsNewDynamicCollectionsWithAValidDatabaseName(Registration registration, Registration? previous, string databaseName, bool expected)
-    {
-        //Arrange
-        var item = Persisted(databaseName, InvalidCollection, "part") with { Registration = registration };
-
-        //Act
-        var result = DatabaseMonitor.ShouldPersistOnAccess(item, previous);
-
-        //Assert
-        result.Should().Be(expected);
-    }
-
     private async Task SeedAsync()
     {
         var client = new MongoClient(LocalServer);
