@@ -1573,3 +1573,27 @@ The delegate receives the service provider, the configuration name, and the `Max
 `FetchSize` is also the batch size of the driver cursor. It is not a hard limit, so a `Limit` above the `FetchSize` returns the requested number of items.
 `TotalCount` in the result is the number of matching documents when the limit was reached.
 For large result-sets, use `GetManyAsync` with an explicit `Limit` to fetch a bounded page, or stream through `GetAsync` / `GetProjectionAsync` / `ExecuteManyAsync` — all three use a driver cursor under the hood and stream batches without paying a skip penalty.
+
+## Sorting in a language's alphabet (collation)
+Without a collation MongoDB compares strings by code point. In Swedish, whose alphabet ends `X Y Z Å Ä Ö`, that puts `Ä` before `Å`, and accented letters such as `É` after `Z`. With `Skip` and `Limit` the server has then already picked the wrong rows for the page, so re-sorting a page afterwards does not help. Set `Collation` in `Options` to sort, page and filter by the language's rules:
+
+```csharp
+var page = await collection.GetManyAsync(x => x.Active, new Options<Person>
+{
+    Sort = Builders<Person>.Sort.Ascending(x => x.FamilyName).Ascending(x => x.GivenName),
+    Collation = new Collation("sv", strength: CollationStrength.Secondary),
+    Skip = 50,
+    Limit = 50
+});
+```
+
+- `GetAsync`, `GetProjectionAsync`, `GetManyAsync` and `GetManyProjectionAsync` take it, and the count behind `TotalCount` uses the same collation.
+- The collation applies to the filter too. With strength `Primary` or `Secondary`, `x.Name == "anna"` also matches `Anna` and `ANNA`.
+- An index serves a collated sort or filter only when it was built with the same collation. Give it one in `Indices`:
+
+  ```csharp
+  new(Builders<Person>.IndexKeys.Ascending(x => x.FamilyName).Ascending(x => x.GivenName),
+      new CreateIndexOptions { Name = "name_sv", Collation = new Collation("sv", strength: CollationStrength.Secondary) }),
+  ```
+- Not yet supported: a sort in `OneOption` (`GetOneAsync`, `UpdateOneAsync`, `DeleteOneAsync`), in `PickOptions`, and in keyset `GetPageAsync` / `CursorPager` still compares by code point.
+- Azure Cosmos DB for MongoDB (RU) does not list collation among its supported features. See [server compatibility](docs/articles/server-compatibility.md) before relying on it there.
