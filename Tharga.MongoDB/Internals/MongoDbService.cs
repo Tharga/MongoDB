@@ -285,22 +285,33 @@ internal class MongoDbService : IMongoDbServiceInternal
         return size;
     }
 
-    public async Task<DatabaseInfo> GetInfoAsync(bool assureFirewall = true)
+    public async Task<DatabaseInfo> GetInfoAsync(bool assureFirewall = true, CancellationToken cancellationToken = default)
     {
         try
         {
             var firewallMessage = string.Empty;
             if (assureFirewall)
             {
-                firewallMessage = await AssureFirewallAccessAsync();
+                // The firewall services take no token: bound the wait, the call runs on and caches its result.
+                firewallMessage = await AssureFirewallAccessAsync().AsTask().WaitAsync(cancellationToken);
             }
+
+            using var cursor = await _mongoDatabase.ListCollectionNamesAsync(cancellationToken: cancellationToken);
+            var collectionNames = await cursor.ToListAsync(cancellationToken);
 
             return new DatabaseInfo
             {
                 CanConnect = true,
                 Message = GetDatabaseDescription(),
                 Firewall = firewallMessage,
-                CollectionCount = GetCollections().Count()
+                CollectionCount = collectionNames.Count
+            };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new DatabaseInfo
+            {
+                Message = $"Cancelled before {GetDatabaseDescription()} answered."
             };
         }
         catch (Exception e)
