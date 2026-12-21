@@ -15,8 +15,15 @@ See `feature.md` for scope and acceptance criteria.
   - Same defect found in `CollectionDialog.OnCollectionInfoChanged` (state assigned off the dispatcher, `ToIndexModel`/`CanExecuteActions` outside the try): fixed the same way.
   - Decision: guard by source scan (`BlazorAsyncVoidHandlerTests`), not bUnit — the test project has no component-test infrastructure. Rule: only early-return guards, then one `try` that calls `InvokeAsync`, then catches. Self-checks: finds the #206 handlers, no file scanned twice, rejects the pre-fix shape, accepts the fixed one. Run against the pre-fix sources it reports exactly the three handlers.
   - 936 passed / 8 skipped per framework.
-- [~] 2. #212 — per-context failure handling in `GetInstancesAsync`; remove the bad context from cache and `_monitor`; test
-- [ ] 3. #205 — always deliver the end of a recorded call; test
+- [x] 2. #212 — per-context failure handling in `GetInstancesAsync`; remove the bad context from cache and `_monitor`; test
+  - Reproduced first against the local server: `Command find failed: Invalid namespace specified: <db>_has space._clean` (from `ReadAllCleanInfoAsync`).
+  - New `Internals/DatabaseNameRules`: names MongoDB refuses on every platform (`/\. "$`, NUL, empty, 64+ UTF-8 bytes) and `IsInvalidNamespace` (server code 73, confirmed against the real server by a contract test).
+  - Walk: a context whose database name fails the rules is skipped before any I/O; the enumerator is now driven by hand so a code-73 answer (e.g. a Windows-only character) is caught per context. Either way `DropInvalidContextAsync` logs one Warning (database, configuration, part) and removes the entries of that configuration + database name from the cache and `_monitor`. Matched by database name, not by part, so a configured context can never take full-scan entries with it.
+  - **Decision:** only that deterministic fault skips and removes. Any other failure (timeout, auth) still throws as before: deleting on a connectivity blip would wipe persisted entries, and skipping would cost one timeout per context. Pinned by a test.
+  - Write side: `ShouldPersistOnAccess` (extracted, unit-tested) no longer persists a Dynamic entry with an invalid database name, which is how the entry got into `_monitor` — the access event fires before the server sees a command.
+  - Full-scan loop moved to `GetCollectionsFromAllDbs` so both modes share one guarded enumerator.
+  - 960 passed / 8 skipped per framework.
+- [~] 3. #205 — always deliver the end of a recorded call; test
 - [ ] 4. #211 — URL and configuration caches per service provider; test
 - [ ] 5. Full suite on net10.0 and net11.0
 - [ ] 6. Docs check (README, `docs/`)
