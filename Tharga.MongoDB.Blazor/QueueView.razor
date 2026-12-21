@@ -73,7 +73,7 @@
             </RadzenLineSeries>
         }
         <RadzenCategoryAxis Step="@AxisStep" FormatString="{0}" />
-        <RadzenValueAxis Min="0">
+        <RadzenValueAxis Min="0" Step="@QueueAxisStep">
             <RadzenGridLines Visible="true" />
         </RadzenValueAxis>
         <RadzenLegend Visible="false" />
@@ -100,6 +100,10 @@
     private const int TotalSlots = 120;
     private const int AxisStep = 20;
     private const int SampleIntervalMs = 500;
+
+    // A queue holds whole operations. Below five, Radzen's own step falls to fractions (an idle pool reads 0, 0.5, 1),
+    // so step by one; from five up its step is whole by itself. Wait time is in seconds and keeps the automatic step.
+    private object QueueAxisStep => _poolSlots.Values.SelectMany(x => x).Select(x => x.QueueCount).DefaultIfEmpty(0).Max() < 5 ? 1 : null;
     private Timer _timer;
     private bool _disposed;
     private IAsyncDisposable _subscription;
