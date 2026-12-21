@@ -153,7 +153,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
                         RaiseLocalCollectionInfoChanged(item);
 
                         // Persist when a Dynamic collection is first seen or reclassified from NotInCode
-                        if (item.Registration == Registration.Dynamic && previousRegistration != Registration.Dynamic)
+                        if (ShouldPersistOnAccess(item, previousRegistration))
                             Task.Run(async () => await _cache.SaveAsync(item));
                     }
                 }
@@ -371,28 +371,36 @@ internal class DatabaseMonitor : IDatabaseMonitor
         {
             _logger?.LogDebug("Scanning context {Index} of {Total}: {Configuration}.{DatabasePart}.{Collection} [{Elapsed:N0}s]", ++index, total, context.ConfigurationName, context.DatabasePart, context.CollectionName, sw.Elapsed.TotalSeconds);
             var mongoDbService = _mongoDbServiceFactory.GetMongoDbService(() => context);
+            var databaseName = mongoDbService.GetDatabaseName();
 
-            if (fullDatabaseScan)
+            if (!DatabaseNameRules.IsValid(databaseName))
             {
-                foreach (var database in mongoDbService.GetDatabases())
-                {
-                    if (filter != null && !database.ProtectCollectionName().Contains(filter)) continue;
-                    await foreach (var info in GetCollectionsFromDb(mongoDbService, database, filter, currentDbKeys, visited, sw))
-                    {
-                        var sources = _collectionSources.GetOrAdd(info.Key, _ => new System.Collections.Concurrent.ConcurrentDictionary<string, bool>());
-                        sources[localSource] = true;
-                        yield return info;
-                    }
-                }
+                await DropInvalidContextAsync(context, databaseName, null);
+                continue;
             }
-            else
+
+            var collections = fullDatabaseScan
+                ? GetCollectionsFromAllDbs(mongoDbService, filter, currentDbKeys, visited, sw)
+                : GetCollectionsFromDb(mongoDbService, null, filter, currentDbKeys, visited, sw);
+
+            await using var enumerator = collections.GetAsyncEnumerator();
+            while (true)
             {
-                await foreach (var info in GetCollectionsFromDb(mongoDbService, null, filter, currentDbKeys, visited, sw))
+                CollectionInfo info;
+                try
                 {
-                    var sources = _collectionSources.GetOrAdd(info.Key, _ => new System.Collections.Concurrent.ConcurrentDictionary<string, bool>());
-                    sources[localSource] = true;
-                    yield return info;
+                    if (!await enumerator.MoveNextAsync()) break;
+                    info = enumerator.Current;
                 }
+                catch (MongoCommandException e) when (DatabaseNameRules.IsInvalidNamespace(e))
+                {
+                    await DropInvalidContextAsync(context, databaseName, e);
+                    break;
+                }
+
+                var sources = _collectionSources.GetOrAdd(info.Key, _ => new System.Collections.Concurrent.ConcurrentDictionary<string, bool>());
+                sources[localSource] = true;
+                yield return info;
             }
         }
 
@@ -1971,6 +1979,58 @@ internal class DatabaseMonitor : IDatabaseMonitor
         {
             ConfigurationName = fingerprint.ConfigurationName?.Value
         });
+    }
+
+    /// <summary>
+    /// A Dynamic collection is persisted when first seen or reclassified, so its database part survives a restart.
+    /// One whose database name MongoDB refuses is not persisted: the access event fires before any command
+    /// reaches the server, and a persisted invalid name came back on every start (#212).
+    /// </summary>
+    internal static bool ShouldPersistOnAccess(CollectionInfo item, Registration? previousRegistration)
+    {
+        return item.Registration == Registration.Dynamic
+               && previousRegistration != Registration.Dynamic
+               && DatabaseNameRules.IsValid(item.DatabaseName);
+    }
+
+    private async IAsyncEnumerable<CollectionInfo> GetCollectionsFromAllDbs(IMongoDbService mongoDbService, string filter, HashSet<string> currentDbKeys, HashSet<string> visited, Stopwatch sw)
+    {
+        foreach (var database in mongoDbService.GetDatabases())
+        {
+            if (filter != null && !database.ProtectCollectionName().Contains(filter)) continue;
+            await foreach (var info in GetCollectionsFromDb(mongoDbService, database, filter, currentDbKeys, visited, sw))
+            {
+                yield return info;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A context whose database name MongoDB refuses can never be read, and one persisted in <c>_monitor</c>
+    /// returns on every start (#212). Only that deterministic fault removes entries: a connectivity failure is
+    /// not the entry's fault and still propagates.
+    /// </summary>
+    private async Task DropInvalidContextAsync(DatabaseContext context, string databaseName, Exception exception)
+    {
+        var configurationName = context.ConfigurationName?.Value ?? _options.DefaultConfigurationName;
+        _logger?.LogWarning(exception, "Skipped database {DatabaseName} (configuration {Configuration}, database part {DatabasePart}): MongoDB does not accept the database name. Its monitor entries are removed.", databaseName, configurationName, context.DatabasePart);
+
+        var entries = _cache.GetAll()
+            .Where(x => (x.ConfigurationName?.Value ?? _options.DefaultConfigurationName) == configurationName && x.DatabaseName == databaseName)
+            .ToArray();
+
+        foreach (var entry in entries)
+        {
+            _cache.TryRemove(entry.Key, out _);
+            try
+            {
+                await _cache.DeleteAsync(entry.DatabaseName, entry.CollectionName);
+            }
+            catch (Exception e)
+            {
+                _logger?.LogWarning(e, "Could not delete the monitor entry for {Collection} in {DatabaseName}; the next scan tries again.", entry.CollectionName, entry.DatabaseName);
+            }
+        }
     }
 
     private async IAsyncEnumerable<CollectionInfo> GetCollectionsFromDb(IMongoDbService mongoDbService, string databaseName, string filter, HashSet<string> currentDbKeys, HashSet<string> visited, Stopwatch sw)

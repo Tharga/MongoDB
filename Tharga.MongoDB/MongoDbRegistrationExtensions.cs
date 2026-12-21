@@ -129,11 +129,12 @@ public static class MongoDbRegistrationExtensions
             factory.Interceptors = BuildInterceptorChain(serviceProvider, o);
             return factory;
         });
+        services.AddSingleton<RepositoryConfigurationCache>();
         services.AddTransient<IRepositoryConfigurationLoader>(serviceProvider =>
         {
             var mongoUrlBuilderLoader = serviceProvider.GetService<IMongoUrlBuilderLoader>();
             var repositoryConfiguration = serviceProvider.GetService<IRepositoryConfiguration>();
-            return new RepositoryConfigurationLoader(mongoUrlBuilderLoader, repositoryConfiguration, o);
+            return new RepositoryConfigurationLoader(mongoUrlBuilderLoader, repositoryConfiguration, o, serviceProvider.GetRequiredService<RepositoryConfigurationCache>());
         });
         services.AddTransient<IMongoUrlBuilderLoader>(serviceProvider => new MongoUrlBuilderLoader(serviceProvider, o));
         services.AddTransient<IRepositoryConfiguration>(serviceProvider => new RepositoryConfiguration(serviceProvider, o));

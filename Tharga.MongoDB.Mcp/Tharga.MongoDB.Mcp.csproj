@@ -41,8 +41,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Tharga.Mcp" Version="2.1.1" />
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100">
+    <PackageReference Include="Tharga.Mcp" Version="2.1.3" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

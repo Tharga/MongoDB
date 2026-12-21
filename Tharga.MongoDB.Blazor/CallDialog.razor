@@ -132,14 +132,16 @@ else
     private async Task LoadExplainAsync()
     {
         _loadingExplain = true;
-        StateHasChanged();
         _explainJson = await _model.ExplainProvider(CancellationToken.None);
         _loadingExplain = false;
-        StateHasChanged();
     }
 
     private async Task CopyExplainAsync()
     {
-        await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", _explainJson);
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", _explainJson);
+        }
+        catch (JSException) { }
     }
 }

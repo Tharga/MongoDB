@@ -862,6 +862,8 @@ See the [collection interceptors docs](https://github.com/Tharga/MongoDB/blob/ma
 The built-in monitor tracks collection metadata such as document counts, sizes, indexes and clean status.
 By default the monitor persists its state to a `_monitor` collection in MongoDB so that data survives application restarts and is shared across instances.
 
+A database name MongoDB does not accept, for example one built from a `DatabasePart` that contains a space, is never persisted. An entry stored by an earlier release is skipped with a warning when the monitor lists collections, and removed from `_monitor`. Before 2.22.1 one such entry stopped the whole list, so most collections could not be found.
+
 ### Storage mode
 Set `StorageMode` to control where the monitor keeps its state.
 

@@ -34,7 +34,7 @@ public class ConfigurationTests
         var repositoryConfiguration = new Mock<IRepositoryConfiguration>(MockBehavior.Strict);
         var databaseContext = Mock.Of<DatabaseContext>(x => x.DatabasePart == part);
         var databaseOptions = Mock.Of<DatabaseOptions>(x => x.DefaultConfigurationName == "Default");
-        var sut = new RepositoryConfigurationInternal(mongoUrlBuilderLoaderMock.Object, repositoryConfiguration.Object, databaseOptions, () => databaseContext, environment);
+        var sut = new RepositoryConfigurationInternal(mongoUrlBuilderLoaderMock.Object, repositoryConfiguration.Object, databaseOptions, () => databaseContext, new RepositoryConfigurationCache(), environment);
 
         //Act
         var result = sut.GetDatabaseUrl();

@@ -42,8 +42,8 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Tharga.Communication" Version="1.4.0" />
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100">
+    <PackageReference Include="Tharga.Communication" Version="1.4.3" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
