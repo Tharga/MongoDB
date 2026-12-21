@@ -12,17 +12,18 @@ internal class RepositoryConfigurationInternal : IRepositoryConfigurationInterna
     private readonly DatabaseOptions _databaseOptions;
     private readonly string _environmentName;
     private readonly Lazy<DatabaseContext> _databaseContext;
+    private readonly ConcurrentDictionary<string, MongoDbConfig> _configurationCache;
+    private readonly ConcurrentDictionary<string, MongoUrl> _databaseUrlCache;
 
-    private static readonly ConcurrentDictionary<string, MongoDbConfig> _configurationCache = new();
-    private static readonly ConcurrentDictionary<string, MongoUrl> _databaseUrlCache = new();
-
-    public RepositoryConfigurationInternal(IMongoUrlBuilderLoader mongoUrlBuilderLoader, IRepositoryConfiguration repositoryConfiguration, DatabaseOptions databaseOptions, Func<DatabaseContext> databaseContextLoader, string environmentName = null)
+    public RepositoryConfigurationInternal(IMongoUrlBuilderLoader mongoUrlBuilderLoader, IRepositoryConfiguration repositoryConfiguration, DatabaseOptions databaseOptions, Func<DatabaseContext> databaseContextLoader, RepositoryConfigurationCache cache, string environmentName = null)
     {
         _mongoUrlBuilderLoader = mongoUrlBuilderLoader;
         _repositoryConfiguration = repositoryConfiguration;
         _databaseOptions = databaseOptions;
         _environmentName = environmentName;
         _databaseContext = new Lazy<DatabaseContext>(() => databaseContextLoader?.Invoke());
+        _configurationCache = cache.Configurations;
+        _databaseUrlCache = cache.DatabaseUrls;
     }
 
     public ConfigurationName GetConfigurationName()

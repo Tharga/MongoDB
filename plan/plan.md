@@ -27,9 +27,13 @@ See `feature.md` for scope and acceptance criteria.
   - `MongoDbServiceFactory` remembers calls whose start passed the gate (`_recordedCalls`, only under `WhenConsumed`, the one level where `ShouldRecord` can flip, so Full/OnDemand pay nothing). Their end is always delivered; the final end removes the entry. Intermediate (`final: false`) ends of a recorded call are delivered too. Step timeline still dropped when steps are not consumed.
   - Unrecorded calls ending while idle are still dropped (no per-call cost for an idle process).
   - `WhenConsumedRecordingTests` (4): three failed before the fix (leak reproduced), one pins the idle drop. 964 passed / 8 skipped per framework.
-- [~] 4. #211 — URL and configuration caches per service provider; test
-- [ ] 5. Full suite on net10.0 and net11.0
-- [ ] 6. Docs check (README, `docs/`)
+- [x] 4. #211 — URL and configuration caches per service provider; test
+  - New `Internals/RepositoryConfigurationCache` (both dictionaries), registered as a singleton by `AddMongoDB`, passed through `RepositoryConfigurationLoader` into each `RepositoryConfigurationInternal`. Keys unchanged; the static fields are gone.
+  - Reproduced first: the second provider resolved database `A`. `RepositoryConfigurationCacheTests` (2): two providers with one configuration name resolve their own URLs; one provider still reads the connection string once for repeat lookups.
+  - `ConfigurationTests` passed a different environment per theory case only to dodge the static cache; it now passes its own cache.
+  - 966 passed / 8 skipped per framework.
+- [x] 5. Full suite on net10.0 and net11.0 — run before every commit; last: 966 passed / 8 skipped on each, 0 warnings.
+- [~] 6. Docs check (README, `docs/`)
 - [ ] 7. Push branch, ask the user to test
 
 ## Notes
