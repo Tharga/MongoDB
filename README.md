@@ -864,6 +864,8 @@ By default the monitor persists its state to a `_monitor` collection in MongoDB 
 
 A database name MongoDB does not accept, for example one built from a `DatabasePart` that contains a space, is never persisted. An entry stored by an earlier release is skipped with a warning when the monitor lists collections, and removed from `_monitor`. Before 2.22.1 one such entry stopped the whole list, so most collections could not be found.
 
+The Blazor views in `Tharga.MongoDB.Blazor` show clock times in `Tharga.Toolkit.DisplayTimeZone`, like every Tharga view. Without a setting that is the server's own zone; a host running in UTC (for example on Azure App Service) sets its users' zone once at startup: `DisplayTimeZone.Current = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");`.
+
 ### Storage mode
 Set `StorageMode` to control where the monitor keeps its state.
 

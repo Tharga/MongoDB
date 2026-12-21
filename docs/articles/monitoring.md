@@ -46,6 +46,16 @@ When you don't supply a resolver, limits come from a per-cluster config store (`
 
 All monitoring data is tagged with a source name. Default: `{MachineName}/{AssemblyName}`. Override via `Monitor.SourceName`. The Blazor call view shows a Source column when calls from multiple sources are present.
 
+## Times in the Blazor views
+
+The Blazor views show clock times in `Tharga.Toolkit.DisplayTimeZone`, like every Tharga view. Without a setting that is the server's own zone. A host running in UTC (for example on Azure App Service) sets its users' zone once at startup:
+
+```csharp
+DisplayTimeZone.Current = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+```
+
+Only what is shown is converted; stored values are left as they are.
+
 ## Command monitoring
 
 Enable driver-level command timing to see how much of "Action" time is real MongoDB server time vs thread-pool wait. Disabled by default; enable with `Monitor.EnableCommandMonitoring = true`. Steps then include breakdowns like:
