@@ -29,6 +29,9 @@ tokens to the writes (user decision 2026-10-25): one method, no overload. Binary
   Threading a token through the public firewall interfaces is out of scope.
 - `MongoDbConnectivityState`: `CheckWithRetryAsync` passes its token to `ProbeAsync`, which passes it to
   `GetInfoAsync`, so `MongoDbHealthCheck` (live) is bounded by the health-check token.
+- `AddMongoDb(..., TimeSpan? timeout = null)`: added during the work. ASP.NET Core cancels a check's token at its
+  registration timeout; the helper had no way to set one, so through it the token rarely fired. Trailing optional
+  parameter, same style as the token.
 - Not added: a `GetCollectionsAsync(CancellationToken)` (the issue's optional item 4). Nothing in the library needs
   it; `GetInfoAsync` was the only caller of `GetCollections()`.
 

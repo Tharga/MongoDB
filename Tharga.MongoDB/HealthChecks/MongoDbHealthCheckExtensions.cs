@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using System;
 using System.Collections.Generic;
 using Tharga.MongoDB;
 using Tharga.MongoDB.HealthChecks;
@@ -28,18 +29,24 @@ public static class MongoDbHealthCheckExtensions
     /// <see cref="HealthStatus.Unhealthy"/>.
     /// </param>
     /// <param name="tags">Optional tags for filtering (e.g. <c>"ready"</c> for readiness probes).</param>
+    /// <param name="timeout">
+    /// How long one check may take. At the timeout the live probe is cancelled and the connection is reported
+    /// unreachable at once, instead of waiting for the server. Default (null) is no timeout.
+    /// </param>
     public static IHealthChecksBuilder AddMongoDb(
         this IHealthChecksBuilder builder,
         string name = "mongodb",
         bool live = true,
         HealthStatus? failureStatus = null,
-        IEnumerable<string> tags = null)
+        IEnumerable<string> tags = null,
+        TimeSpan? timeout = null)
     {
         return builder.Add(new HealthCheckRegistration(
             name,
             sp => new MongoDbHealthCheck(sp.GetRequiredService<IMongoDbConnectivityState>(), live),
             failureStatus,
-            tags));
+            tags,
+            timeout));
     }
 
     /// <summary>

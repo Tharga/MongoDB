@@ -4,8 +4,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using Tharga.MongoDB.Configuration;
 using Tharga.MongoDB.HealthChecks;
@@ -214,6 +216,19 @@ public class StartupConnectivityTests
         await check.CheckHealthAsync(Context());
 
         state.Verify(s => s.CheckAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void HealthCheckRegistration_CarriesTheTimeout_SoTheLiveProbeIsCancelledAtIt()
+    {
+        // #195: ASP.NET Core cancels a check's token at its registration timeout; without one it rarely fires.
+        var services = new ServiceCollection();
+        services.AddHealthChecks().AddMongoDb(timeout: TimeSpan.FromSeconds(10));
+
+        var registration = services.BuildServiceProvider().GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations.Single();
+
+        registration.Name.Should().Be("mongodb");
+        registration.Timeout.Should().Be(TimeSpan.FromSeconds(10));
     }
 
     // --- helpers ---
