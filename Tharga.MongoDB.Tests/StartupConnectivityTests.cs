@@ -102,20 +102,34 @@ public class StartupConnectivityTests
     public async Task CheckWithRetry_HealthyConnectionIsNotReprobed()
     {
         var service = new Mock<IMongoDbService>();
-        service.Setup(s => s.GetInfoAsync(It.IsAny<bool>())).ReturnsAsync(Info(true, "ok"));
+        service.Setup(s => s.GetInfoAsync(It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(Info(true, "ok"));
         var state = CreateState(new() { ["Default"] = service.Object });
 
         await state.CheckWithRetryAsync(attempts: 3, initialDelay: TimeSpan.FromMilliseconds(1), assureFirewall: false);
 
         // A reachable connection must be probed exactly once even though 3 attempts were allowed.
-        service.Verify(s => s.GetInfoAsync(It.IsAny<bool>()), Times.Once);
+        service.Verify(s => s.GetInfoAsync(It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CheckAsync_PassesItsTokenToGetInfoAsync()
+    {
+        // #195: the live health check is bounded by its token only if the token reaches the probe.
+        var service = new Mock<IMongoDbService>();
+        service.Setup(s => s.GetInfoAsync(It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(Info(true, "ok"));
+        var state = CreateState(new() { ["Default"] = service.Object });
+        using var cancellation = new CancellationTokenSource();
+
+        await state.CheckAsync(cancellation.Token);
+
+        service.Verify(s => s.GetInfoAsync(true, cancellation.Token), Times.Once);
     }
 
     [Fact]
     public async Task CheckAsync_ProbeThrows_ReportedAsUnreachable_NeverThrows()
     {
         var service = new Mock<IMongoDbService>();
-        service.Setup(s => s.GetInfoAsync(It.IsAny<bool>())).ThrowsAsync(new Exception("resolution blew up"));
+        service.Setup(s => s.GetInfoAsync(It.IsAny<bool>(), It.IsAny<CancellationToken>())).ThrowsAsync(new Exception("resolution blew up"));
         var state = CreateState(new() { ["Default"] = service.Object });
 
         var results = await state.CheckAsync();
@@ -213,7 +227,7 @@ public class StartupConnectivityTests
     private static IMongoDbService Service(params DatabaseInfo[] sequence)
     {
         var mock = new Mock<IMongoDbService>();
-        var setup = mock.SetupSequence(s => s.GetInfoAsync(It.IsAny<bool>()));
+        var setup = mock.SetupSequence(s => s.GetInfoAsync(It.IsAny<bool>(), It.IsAny<CancellationToken>()));
         foreach (var info in sequence)
             setup = setup.ReturnsAsync(info);
         return mock.Object;

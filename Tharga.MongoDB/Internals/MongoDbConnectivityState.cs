@@ -64,7 +64,7 @@ internal class MongoDbConnectivityState : IMongoDbConnectivityState
             foreach (var configName in configNames)
             {
                 if (results.TryGetValue(configName, out var existing) && existing.CanConnect) continue;
-                results[configName] = await ProbeAsync(configName, assureFirewall);
+                results[configName] = await ProbeAsync(configName, assureFirewall, cancellationToken);
             }
 
             if (configNames.All(c => results.TryGetValue(c, out var r) && r.CanConnect)) break;
@@ -76,12 +76,12 @@ internal class MongoDbConnectivityState : IMongoDbConnectivityState
         return ordered;
     }
 
-    private async Task<ConnectionConnectivity> ProbeAsync(string configName, bool assureFirewall)
+    private async Task<ConnectionConnectivity> ProbeAsync(string configName, bool assureFirewall, CancellationToken cancellationToken)
     {
         try
         {
             var svc = _factory.GetMongoDbService(() => new DatabaseContext { ConfigurationName = configName });
-            var info = await svc.GetInfoAsync(assureFirewall);
+            var info = await svc.GetInfoAsync(assureFirewall, cancellationToken);
             return new ConnectionConnectivity
             {
                 ConfigurationName = configName,
