@@ -384,6 +384,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         var findOptions = new FindOptions<TEntity, TEntity>
         {
             Sort = options.Sort,
+            Collation = options.Collation,
             Limit = options.Limit,
             Skip = options.Skip,
             BatchSize = options.FetchSize ?? FetchSize
@@ -428,6 +429,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         {
             Projection = options.Projection ?? BuildProjection<T>(),
             Sort = options.Sort,
+            Collation = options.Collation,
             Limit = options.Limit,
             Skip = options.Skip,
             BatchSize = options.FetchSize ?? FetchSize
@@ -488,7 +490,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             var totalCount = items.Length;
             if (options?.Limit != null && (items.Length >= options.Limit || options.Skip > 0))
             {
-                totalCount = (int)await collection.CountDocumentsAsync(filter, cancellationToken: ct);
+                totalCount = (int)await collection.CountDocumentsAsync(filter, BuildCountOptions(options), ct);
             }
 
             return (new Result<TEntity, TKey>
@@ -532,6 +534,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 {
                     Projection = options.Projection ?? BuildProjection<T>(),
                     Sort = options.Sort,
+                    Collation = options.Collation,
                     Limit = options.Limit,
                     Skip = options.Skip
                 };
@@ -550,7 +553,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             var totalCount = items.Count;
             if (options?.Limit != null && items.Count >= options.Limit)
             {
-                totalCount = (int)await collection.CountDocumentsAsync(usedFilter, cancellationToken: ct);
+                totalCount = (int)await collection.CountDocumentsAsync(usedFilter, BuildCountOptions(options), ct);
             }
 
             return (new Result<T> { Items = items.ToArray(), TotalCount = totalCount }, items.Count);
@@ -2287,6 +2290,13 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         return cursor;
     }
 
+    //NOTE: A collation also changes how the filter compares strings (strength 1 or 2 ignores case), so the count behind
+    //TotalCount must use the same one as the page, or the two disagree.
+    private static CountOptions BuildCountOptions(Options<TEntity> options)
+    {
+        return options?.Collation == null ? null : new CountOptions { Collation = options.Collation };
+    }
+
     private static FindOptions<TEntity, TEntity> BuildOptions(Options<TEntity> options)
     {
         FindOptions<TEntity, TEntity> o = null;
@@ -2295,6 +2305,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             o = new FindOptions<TEntity, TEntity>
             {
                 Sort = options.Sort,
+                Collation = options.Collation,
                 Limit = options.Limit,
                 Skip = options.Skip
             };
