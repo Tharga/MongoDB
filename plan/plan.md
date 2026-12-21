@@ -23,8 +23,11 @@ See `feature.md` for scope and acceptance criteria.
   - Write side: `ShouldPersistOnAccess` (extracted, unit-tested) no longer persists a Dynamic entry with an invalid database name, which is how the entry got into `_monitor` — the access event fires before the server sees a command.
   - Full-scan loop moved to `GetCollectionsFromAllDbs` so both modes share one guarded enumerator.
   - 960 passed / 8 skipped per framework.
-- [~] 3. #205 — always deliver the end of a recorded call; test
-- [ ] 4. #211 — URL and configuration caches per service provider; test
+- [x] 3. #205 — always deliver the end of a recorded call; test
+  - `MongoDbServiceFactory` remembers calls whose start passed the gate (`_recordedCalls`, only under `WhenConsumed`, the one level where `ShouldRecord` can flip, so Full/OnDemand pay nothing). Their end is always delivered; the final end removes the entry. Intermediate (`final: false`) ends of a recorded call are delivered too. Step timeline still dropped when steps are not consumed.
+  - Unrecorded calls ending while idle are still dropped (no per-call cost for an idle process).
+  - `WhenConsumedRecordingTests` (4): three failed before the fix (leak reproduced), one pins the idle drop. 964 passed / 8 skipped per framework.
+- [~] 4. #211 — URL and configuration caches per service provider; test
 - [ ] 5. Full suite on net10.0 and net11.0
 - [ ] 6. Docs check (README, `docs/`)
 - [ ] 7. Push branch, ask the user to test

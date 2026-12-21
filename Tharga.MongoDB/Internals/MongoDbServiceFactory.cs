@@ -24,6 +24,12 @@ internal class MongoDbServiceFactory : IMongoDbServiceFactory
     private readonly SemaphoreSlim _lock = new(1, 1);
     private ICollectionInterceptor[] _interceptors = [];
 
+    /// <summary>
+    /// Calls whose start passed the <see cref="CallRecordingLevel.WhenConsumed"/> gate. Their end is always delivered,
+    /// even after consumption stops, or the call stays in the in-flight list for good (#205).
+    /// </summary>
+    private readonly ConcurrentDictionary<Guid, byte> _recordedCalls = new();
+
     private static readonly string DefaultSourceName = $"{Environment.MachineName}/{Assembly.GetEntryAssembly()?.GetName().Name ?? "Unknown"}";
 
     public MongoDbServiceFactory(IMongoDbClientProvider mongoDbClientProvider, IRepositoryConfigurationLoader repositoryConfigurationLoader, IMongoDbFirewallStateService mongoDbFirewallStateService, IExecuteLimiter executeLimiter, ICollectionPool collectionPool, IInitiationLibrary initiationLibrary, ILogger<MongoDbServiceFactory> logger)
@@ -120,8 +126,10 @@ internal class MongoDbServiceFactory : IMongoDbServiceFactory
 
     public void OnCallStart(object sender, CallStartEventArgs e)
     {
+        var state = RecordingState;
         // Recording gate: skip entirely when nothing consumes calls (CallRecordingLevel.WhenConsumed while idle).
-        if (RecordingState is { ShouldRecord: false }) return;
+        if (state is { ShouldRecord: false }) return;
+        if (state is { Level: CallRecordingLevel.WhenConsumed }) _recordedCalls.TryAdd(e.CallKey, 0);
         CallStartEvent?.Invoke(sender, e);
     }
 
@@ -130,7 +138,8 @@ internal class MongoDbServiceFactory : IMongoDbServiceFactory
         var state = RecordingState;
         if (state != null)
         {
-            if (!state.ShouldRecord) return;
+            var startRecorded = e.Final ? _recordedCalls.TryRemove(e.CallKey, out _) : _recordedCalls.ContainsKey(e.CallKey);
+            if (!state.ShouldRecord && !startRecorded) return;
             // OnDemand while idle: keep the lightweight call, drop the (unconsumed) step timeline.
             if (!state.ShouldRecordSteps && e.Steps is { Count: > 0 })
                 e = new CallEndEventArgs(e.CallKey, e.Elapsed, e.Exception, e.Count, steps: [], e.FilterJsonProvider, e.ExplainProvider, e.Final);
