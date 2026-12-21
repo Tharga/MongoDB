@@ -7,7 +7,7 @@ on:
     branches: [master]
 
 env:
-  MAJOR_MINOR: '2.22'
+  MAJOR_MINOR: '2.23'
 
 permissions:
   contents: write
