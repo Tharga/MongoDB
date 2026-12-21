@@ -768,8 +768,12 @@ app.UseMongoDB(o =>
 
 ```csharp
 builder.Services.AddHealthChecks()
-    .AddMongoDb(name: "mongodb", tags: ["ready"]);   // live = true re-probes per call and auto-recovers
+    .AddMongoDb(name: "mongodb", tags: ["ready"], timeout: TimeSpan.FromSeconds(10));   // live = true re-probes per call and auto-recovers
 ```
+
+The live probe takes the health check's cancellation token, which ASP.NET Core cancels at the registration's `timeout`. A connection the server has not answered by then is reported unreachable at once ("Cancelled before … answered") instead of holding the check until server selection times out (30 seconds by default). `IMongoDbService.GetInfoAsync(assureFirewall, cancellationToken)` behaves the same when you call it yourself: it never throws, and a cancelled call returns `CanConnect = false`. The firewall step takes no token, so a cancellation only stops the wait for it; the firewall call runs on and its result is cached for the next caller. Before 2.23, `GetInfoAsync` took no token and held its thread for the whole server round trip, so even `WaitAsync` could not bound it.
+
+> **Upgrading to 2.23:** `GetInfoAsync` has a new trailing `CancellationToken` parameter and `AddMongoDb` a trailing `timeout`. Code that calls them compiles unchanged but must be rebuilt; a package built against 2.22 that calls `GetInfoAsync` fails with `MissingMethodException` until it is. A Moq setup on `GetInfoAsync` must add `It.IsAny<CancellationToken>()`, because an expression tree cannot leave out an optional argument.
 
 A second opt-in check reports declared unique indexes that failed to create in this process. Such a collection has no uniqueness constraint until the index is built, typically after the duplicates in it are removed. It reports `Degraded` by default and names the collection and index:
 

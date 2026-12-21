@@ -40,7 +40,14 @@ public interface IMongoDbService
     void DropDatabase(string name);
     IEnumerable<string> GetDatabases();
     long GetSize(string collectionName, IMongoDatabase mongoDatabase = null);
-    Task<DatabaseInfo> GetInfoAsync(bool assureFirewall = true);
+    /// <summary>
+    /// Checks that the database can be reached and counts its collections. Never throws: a failure, or a
+    /// <paramref name="cancellationToken"/> that fires before the server answers, comes back as
+    /// <see cref="DatabaseInfo.CanConnect"/> false with the reason in <see cref="DatabaseInfo.Message"/>.
+    /// The firewall step takes no token; a cancellation stops the wait for it, and the firewall call runs on
+    /// and caches its result for the next caller.
+    /// </summary>
+    Task<DatabaseInfo> GetInfoAsync(bool assureFirewall = true, System.Threading.CancellationToken cancellationToken = default);
     int? GetFetchSize();
     bool GetAutoClean();
     bool GetCleanOnStartup();
