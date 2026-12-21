@@ -1,3 +1,4 @@
+@using Microsoft.Extensions.Logging
 @using Microsoft.Extensions.Options
 @using Tharga.Blazor
 @using Tharga.Blazor.Framework.Buttons
@@ -10,6 +11,7 @@
 @inject IOptions<DatabaseOptions> DatabaseOptions
 @inject ICallLibrary CallLibrary
 @inject CollectionInfoCache InfoCache
+@inject ILogger<CollectionView> Logger
 
 @if (!DatabaseOptions.Value.Monitor.Enabled)
 {
@@ -181,14 +183,23 @@ else
 
     private async void OnCollectionInfoChanged(object sender, CollectionInfoChangedEventArgs e)
     {
+        if (_disposed) return;
+
+        try { await InvokeAsync(() => ApplyCollectionInfoAsync(e.CollectionInfo)); }
+        catch (ObjectDisposedException) { }
+        catch (Exception ex) { Logger.LogWarning(ex, "Monitor collection view could not apply a change to collection {Key}.", e.CollectionInfo?.Key); }
+    }
+
+    private async Task ApplyCollectionInfoAsync(CollectionInfo info)
+    {
         if (_disposed || _all == null) return;
 
-        var item = _all.SingleOrDefault(x => x.Key == e.CollectionInfo.Key);
+        var item = _all.FirstOrDefault(x => x.Key == info.Key);
 
         if (item == null)
         {
             // New remote collection — add it and reload (ReloadDataAsync reloads the grid).
-            _all = _all.Append(e.CollectionInfo).ToArray();
+            _all = _all.Append(info).ToArray();
             UpdateFilterOptions();
             await ReloadDataAsync();
             return;
@@ -197,9 +208,9 @@ else
         // Replace the snapshot entry wholesale so immutable fields (Registration, EntityTypes,
         // CollectionType name) stay fresh — a later rebuild (filter/drop/refresh) would otherwise
         // revert them. Mutating only Stats/Discovery/Index (as before) left Registration stale.
-        _all = _all.Select(x => x.Key == e.CollectionInfo.Key ? e.CollectionInfo : x).ToArray();
+        _all = _all.Select(x => x.Key == info.Key ? info : x).ToArray();
 
-        var m = _model?.SingleOrDefault(x => x.Key == e.CollectionInfo.Key);
+        var m = _model?.FirstOrDefault(x => x.Key == info.Key);
         if (m == null)
         {
             // Row isn't in the filtered model (filtered out, or filters not built yet). A rebuild
@@ -209,29 +220,29 @@ else
             return;
         }
 
-        var indexModels = e.CollectionInfo.ToIndexModel().ToArray();
-        var sources = DatabaseMonitor.GetCollectionSources(e.CollectionInfo.Key).ToArray();
-        var newIndexEqual = e.CollectionInfo.Index?.Current == null ? (bool?)null : indexModels.All(x => x.EqualFields);
+        var indexModels = info.ToIndexModel().ToArray();
+        var sources = DatabaseMonitor.GetCollectionSources(info.Key).ToArray();
+        var newIndexEqual = info.Index?.Current == null ? (bool?)null : indexModels.All(x => x.EqualFields);
 
         // The grid renders these directly (columns + OnCellRender chrome). Per-cell components
         // (Documents/Size/Calls) update on NotifyChanged without a grid render — so only pay for a
         // grid reload when something the grid itself draws actually changed. This both fixes the
         // stale Registration and avoids reloading the grid on every forwarded collection access.
         var gridAffecting =
-            m.Registration != e.CollectionInfo.Registration
-            || m.Discovery != e.CollectionInfo.Discovery
+            m.Registration != info.Registration
+            || m.Discovery != info.Discovery
             || m.IndexEqualFields != newIndexEqual
-            || (m.Stats == null) != (e.CollectionInfo.Stats == null)
-            || (m.Clean == null) != (e.CollectionInfo.Clean == null)
+            || (m.Stats == null) != (info.Stats == null)
+            || (m.Clean == null) != (info.Clean == null)
             || !m.Sources.SequenceEqual(sources);
 
-        m.Discovery = e.CollectionInfo.Discovery;
-        m.Registration = e.CollectionInfo.Registration;
-        m.Stats = e.CollectionInfo.Stats;
-        m.Size = e.CollectionInfo.Stats?.Size ?? 0;
+        m.Discovery = info.Discovery;
+        m.Registration = info.Registration;
+        m.Stats = info.Stats;
+        m.Size = info.Stats?.Size ?? 0;
         m.Indices = indexModels;
         m.IndexEqualFields = newIndexEqual;
-        m.Clean = e.CollectionInfo.Clean;
+        m.Clean = info.Clean;
         m.Sources = sources;
         // A source accessing this collection necessarily has access to its database — keep the "could reach"
         // set a superset of the accessors (full cross-collection refresh happens on the next reload).
@@ -244,6 +255,15 @@ else
     }
 
     private async void OnCollectionDropped(object sender, CollectionDroppedEventArgs e)
+    {
+        if (_disposed) return;
+
+        try { await InvokeAsync(() => ApplyCollectionDroppedAsync(e)); }
+        catch (ObjectDisposedException) { }
+        catch (Exception ex) { Logger.LogWarning(ex, "Monitor collection view could not remove dropped collection {Collection} in {Database}.", e.CollectionName, e.DatabaseName); }
+    }
+
+    private async Task ApplyCollectionDroppedAsync(CollectionDroppedEventArgs e)
     {
         if (_disposed || _all == null) return;
 
