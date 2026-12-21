@@ -4,14 +4,13 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
+using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
 namespace Tharga.MongoDB.Tests;
 
 public class BlazorAsyncVoidHandlerTests
 {
-    private const string SolutionFile = "Tharga.MongoDB.sln";
-    private const string BlazorProjectFolder = "Tharga.MongoDB.Blazor";
     private const string InvokeAsyncCall = "InvokeAsync(";
 
     private static readonly Regex AsyncVoidMethod = new(@"\basync\s+void\s+(\w+)\s*\([^)]*\)\s*\{", RegexOptions.Compiled);
@@ -133,15 +132,7 @@ public class BlazorAsyncVoidHandlerTests
 
     private static IReadOnlyList<(string File, string Name, string Body)> FindBlazorAsyncVoidHandlers()
     {
-        var folder = Path.Combine(FindSolutionDirectory(), BlazorProjectFolder);
-        var files = Directory.EnumerateFiles(folder, "*.razor", SearchOption.AllDirectories)
-            .Concat(Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
-            .Where(x => !x.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !x.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
-            .ToArray();
-
-        files.Should().Contain(x => x.EndsWith(".razor"), "the Blazor sources must be found, or the scan checks nothing");
-
-        return files.SelectMany(x => ParseHandlers(File.ReadAllText(x), Path.GetFileName(x))).ToArray();
+        return BlazorSourceFiles.All().SelectMany(x => ParseHandlers(File.ReadAllText(x), Path.GetFileName(x))).ToArray();
     }
 
     private static IEnumerable<(string File, string Name, string Body)> ParseHandlers(string source, string fileName)
@@ -153,17 +144,5 @@ public class BlazorAsyncVoidHandlerTests
             var body = close < 0 ? source[(open + 1)..] : source.Substring(open + 1, close - open - 1);
             yield return (fileName, match.Groups[1].Value, body);
         }
-    }
-
-    private static string FindSolutionDirectory()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, SolutionFile)))
-        {
-            directory = directory.Parent;
-        }
-
-        directory.Should().NotBeNull($"{SolutionFile} must be above the test output folder");
-        return directory!.FullName;
     }
 }
