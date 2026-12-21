@@ -19,11 +19,17 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The publishing jobs claim this version before they publish (see .github/scripts/version.sh).
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Test the version script
+        run: bash .github/scripts/version.test.sh
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -36,57 +42,18 @@ jobs:
       # Passing it only to `dotnet pack` sets PackageVersion alone, leaving
       # AssemblyVersion and FileVersion at their default 1.0.0.0 inside the
       # shipped assembly.
-      - name: Compute version
-        id: version
-        run: |
-          LATEST_TAG=$(git tag -l "${MAJOR_MINOR}.*" --sort=-v:refname \
-            | { grep -E "^${MAJOR_MINOR}\.[0-9]+$" || true; } \
-            | head -1)
-
-          if [ -z "$LATEST_TAG" ]; then
-            PATCH=0
-          else
-            PATCH=$(echo "$LATEST_TAG" | sed "s/${MAJOR_MINOR}\.\([0-9]*\)/\1/")
-            PATCH=$((PATCH + 1))
-          fi
-
-          VERSION="${MAJOR_MINOR}.${PATCH}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "previous_tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
-          echo "Computed version: $VERSION (previous: $LATEST_TAG)"
-
-      - name: Compute pre-release version
-        id: preversion
-        if: github.ref != 'refs/heads/master'
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          PRE_BASE="${VERSION}-pre"
-
-          LATEST_PRE=$(git tag -l "${PRE_BASE}.*" --sort=-v:refname | head -1)
-
-          if [ -z "$LATEST_PRE" ]; then
-            COUNTER=1
-          else
-            COUNTER=$(echo "$LATEST_PRE" | sed "s/.*-pre\.\([0-9]*\)/\1/")
-            COUNTER=$((COUNTER + 1))
-          fi
-
-          PRE_VERSION="${PRE_BASE}.${COUNTER}"
-          echo "version=$PRE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "Computed pre-release version: $PRE_VERSION"
-
       # Pull requests build the pre-release version, pushes to master the
       # stable one. One value drives build and pack so the assembly and the
       # package can never disagree.
-      - name: Resolve build version
-        id: buildversion
+      - name: Compute version
+        id: version
         shell: bash
         run: |
+          KIND=release
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            VERSION="${{ steps.preversion.outputs.version }}"
-          else
-            VERSION="${{ steps.version.outputs.version }}"
+            KIND=prerelease
           fi
+          VERSION=$(bash .github/scripts/version.sh next "$KIND")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building as: $VERSION"
 
@@ -94,7 +61,7 @@ jobs:
         run: dotnet restore
 
       - name: Build
-        run: dotnet build -c Release --no-restore -p:Version=${{ steps.buildversion.outputs.version }} 2>&1 | tee build.log
+        run: dotnet build -c Release --no-restore -p:Version=${{ steps.version.outputs.version }} 2>&1 | tee build.log
 
       - name: Check warnings
         run: |
@@ -118,11 +85,11 @@ jobs:
       - name: Pack
         shell: bash
         run: |
-          dotnet pack Tharga.MongoDB/Tharga.MongoDB.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.buildversion.outputs.version }}
-          dotnet pack Tharga.MongoDB.Blazor/Tharga.MongoDB.Blazor.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.buildversion.outputs.version }}
-          dotnet pack Tharga.MongoDB.Monitor.Client/Tharga.MongoDB.Monitor.Client.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.buildversion.outputs.version }}
-          dotnet pack Tharga.MongoDB.Monitor.Server/Tharga.MongoDB.Monitor.Server.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.buildversion.outputs.version }}
-          dotnet pack Tharga.MongoDB.Mcp/Tharga.MongoDB.Mcp.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.buildversion.outputs.version }}
+          dotnet pack Tharga.MongoDB/Tharga.MongoDB.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.version.outputs.version }}
+          dotnet pack Tharga.MongoDB.Blazor/Tharga.MongoDB.Blazor.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.version.outputs.version }}
+          dotnet pack Tharga.MongoDB.Monitor.Client/Tharga.MongoDB.Monitor.Client.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.version.outputs.version }}
+          dotnet pack Tharga.MongoDB.Monitor.Server/Tharga.MongoDB.Monitor.Server.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.version.outputs.version }}
+          dotnet pack Tharga.MongoDB.Mcp/Tharga.MongoDB.Mcp.csproj -c Release --no-build -o ./artifacts -p:Version=${{ steps.version.outputs.version }}
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -178,23 +145,12 @@ jobs:
           name: nuget-packages
           path: ./artifacts/
 
-      - name: Compute version
+      # The packages were built with the version that was free when the build ran. Another run may have
+      # published it since (two merges waiting for approval build the same version), and then every push below
+      # would be skipped as a duplicate. Claiming the tag first makes such a run fail here instead.
+      - name: Claim version
         id: version
-        run: |
-          LATEST_TAG=$(git tag -l "${MAJOR_MINOR}.*" --sort=-v:refname \
-            | { grep -E "^${MAJOR_MINOR}\.[0-9]+$" || true; } \
-            | head -1)
-
-          if [ -z "$LATEST_TAG" ]; then
-            PATCH=0
-          else
-            PATCH=$(echo "$LATEST_TAG" | sed "s/${MAJOR_MINOR}\.\([0-9]*\)/\1/")
-            PATCH=$((PATCH + 1))
-          fi
-
-          VERSION="${MAJOR_MINOR}.${PATCH}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "previous_tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/version.sh claim release "${{ needs.build.outputs.version }}" ./artifacts
 
       - name: Log in to NuGet (Trusted Publishing)
         id: nuget-login
@@ -204,6 +160,7 @@ jobs:
           user: ${{ vars.NUGET_USER }}
 
       - name: Push to NuGet
+        id: push
         env:
           # The short-lived key from Trusted Publishing when it is set up, otherwise the stored key.
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY || secrets.NUGET_API_KEY }}
@@ -227,13 +184,14 @@ jobs:
           if [ -n "${{ steps.version.outputs.previous_tag }}" ]; then
             NOTES_FLAG="--notes-start-tag ${{ steps.version.outputs.previous_tag }}"
           fi
-          # The package is already on nuget.org by this point, so a transient GitHub API failure here
-          # leaves a published package with no tag. The next build then recomputes the SAME version,
-          # pushes a duplicate that --skip-duplicate swallows silently, and the version after it never
-          # ships. Observed three times on 2026-08-17 during a GitHub incident (HTTP 503/504).
-          # Retry, and treat an already-created release as success so a re-run is safe.
+          # The tag was pushed by "Claim version", on the commit that was built; --verify-tag keeps
+          # gh from creating one at master's head instead. A transient GitHub API failure here (seen
+          # three times on 2026-08-17, HTTP 503/504) leaves the package on nuget.org and the tag in
+          # place but no release. Retry, and treat an already-created release as success so a re-run
+          # is safe.
           for attempt in 1 2 3 4 5; do
             if gh release create "${{ steps.version.outputs.version }}" \
+                 --verify-tag \
                  --title "v${{ steps.version.outputs.version }}" \
                  --generate-notes \
                  $NOTES_FLAG \
@@ -248,11 +206,12 @@ jobs:
             echo "Attempt $attempt failed; retrying in 20s..."
             sleep 20
           done
-          echo "::error::Could not create the GitHub release for ${{ steps.version.outputs.version }} after 5 attempts. The package is most likely already on nuget.org, so the tag must be created by hand or the next release will silently republish this version: git tag ${{ steps.version.outputs.version }} <sha> && git push origin ${{ steps.version.outputs.version }}"
+          echo "::error::Could not create the GitHub release for ${{ steps.version.outputs.version }} after 5 attempts. The packages are on nuget.org and the tag is in place; re-run this job to create the release."
           exit 1
 
+      # Only once the packages are on nuget.org; a run that failed to claim its version published nothing.
       - name: Comment released version on merged PR
-        if: always()
+        if: always() && steps.push.outcome == 'success'
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -288,32 +247,10 @@ jobs:
           name: nuget-packages
           path: ./artifacts/
 
-      - name: Compute pre-release version
+      # Same as the release job: two pull request runs waiting for approval build the same -pre.N.
+      - name: Claim version
         id: version
-        run: |
-          LATEST_TAG=$(git tag -l "${MAJOR_MINOR}.*" --sort=-v:refname \
-            | { grep -E "^${MAJOR_MINOR}\.[0-9]+$" || true; } \
-            | head -1)
-
-          if [ -z "$LATEST_TAG" ]; then
-            PATCH=0
-          else
-            PATCH=$(echo "$LATEST_TAG" | sed "s/${MAJOR_MINOR}\.\([0-9]*\)/\1/")
-            PATCH=$((PATCH + 1))
-          fi
-
-          PRE_BASE="${MAJOR_MINOR}.${PATCH}-pre"
-          LATEST_PRE=$(git tag -l "${PRE_BASE}.*" --sort=-v:refname | head -1)
-
-          if [ -z "$LATEST_PRE" ]; then
-            COUNTER=1
-          else
-            COUNTER=$(echo "$LATEST_PRE" | sed "s/.*-pre\.\([0-9]*\)/\1/")
-            COUNTER=$((COUNTER + 1))
-          fi
-
-          VERSION="${PRE_BASE}.${COUNTER}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/version.sh claim prerelease "${{ needs.build.outputs.version }}" ./artifacts
 
       - name: Push to NuGet
         run: |
@@ -332,10 +269,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Same reasoning as the release job: the pre-release package is pushed before this runs, so a
-          # transient API failure would leave it published with no tag to match.
+          # Same as the release job: the tag is already on the commit that was built, and a transient
+          # API failure is retried.
           for attempt in 1 2 3 4 5; do
             if gh release create "${{ steps.version.outputs.version }}" \
+                 --verify-tag \
                  --title "v${{ steps.version.outputs.version }} (pre-release)" \
                  --notes "Pre-release from \`${{ github.head_ref }}\` branch." \
                  --prerelease \
