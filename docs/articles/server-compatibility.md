@@ -61,6 +61,7 @@ If the first command reports "not found" for a resource that exists, you are on 
 - **Retryable writes are not supported on RU accounts.** Append `&retrywrites=false` to the connection string, or writes fail with an unsupported-command error.
 - **`collStats` must be spelled in camelCase.** Cosmos dispatches the command name case-insensitively but then requires the element spelled exactly, so the lowercase form a real server accepts fails there. `MongoDbService.BuildCollStatsCommand` already handles this.
 - **Several aggregation stages and index types are missing on 4.2** — `$lookup`, `$bucket`, `$collStats`, `$indexStats`, and text, 2d, hashed, case-insensitive and sparse indexes among them. See [Microsoft's 4.2 feature support list](https://learn.microsoft.com/en-us/azure/cosmos-db/mongodb/feature-support-42).
+- **Collation is not documented on RU accounts.** The 4.2 feature list does not mention the `collation` option that `Options.Collation` sends (checked December 2026), and lists case-insensitive indexes as unsupported. Try a collated query against your account before relying on it.
 
 ## Using a newer driver anyway
 
