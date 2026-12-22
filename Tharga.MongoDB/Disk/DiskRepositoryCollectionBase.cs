@@ -163,32 +163,35 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
 
         var callKey = Guid.NewGuid();
         var startAt = Stopwatch.GetTimestamp();
-        var steps = new List<StepResponse>();
+        var debugLog = _logger?.IsEnabled(LogLevel.Debug) == true;
+        var recording = GetCallRecording(debugLog);
+        var steps = recording.Steps ? new List<StepResponse>() : null;
         var count = -1;
         Func<string> filterJsonProvider = null;
         Func<CancellationToken, Task<string>> explainProvider = null;
 
         //NOTE: Register call started, in monitor
-        steps.Add(FireCallStartEvent(functionName, operation, callKey));
+        if (recording.Call) FireCallStartEvent(functionName, operation, callKey);
+        steps?.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = nameof(FireCallStartEvent) });
 
         Exception exception = null;
         try
         {
             var response = await _databaseExecutor.ExecuteAsync(async ct =>
             {
-                steps.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = "Queue" });
+                steps?.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = "Queue" });
 
-                var commandMonitor = ((MongoDbServiceFactory)_mongoDbServiceFactory).CommandMonitor;
+                var commandMonitor = steps == null ? null : ((MongoDbServiceFactory)_mongoDbServiceFactory).CommandMonitor;
 
                 //NOTE: Fetch collection
                 var fetchStartTimestamp = Stopwatch.GetTimestamp();
                 var fetchCollectionStep = await FetchCollectionAsync();
-                var fetchMessage = FormatDriverCommands(commandMonitor, fetchStartTimestamp, Stopwatch.GetTimestamp());
-                steps.Add(fetchMessage != null ? fetchCollectionStep with { Message = fetchMessage } : fetchCollectionStep);
+                AddStep(steps, fetchCollectionStep, commandMonitor, fetchStartTimestamp);
                 var collection = fetchCollectionStep.Value;
 
-                //NOTE: Capture filter render and explain as lazy delegates — no allocation until the value is read
-                if (filter != null)
+                //NOTE: Capture filter render and explain as lazy delegates — no allocation until the value is read.
+                //Only for a recorded call: they reach the monitor through the call-end event.
+                if (filter != null && recording.Call)
                 {
                     var serializer = collection.DocumentSerializer;
                     var registry = collection.Settings.SerializerRegistry;
@@ -222,13 +225,12 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 if (session == null)
                 {
                     var indexStartTimestamp = Stopwatch.GetTimestamp();
-                    var indexStep = await OperationIndexManagement(operation, collection);
-                    var indexMessage = FormatDriverCommands(commandMonitor, indexStartTimestamp, Stopwatch.GetTimestamp());
-                    steps.Add(indexMessage != null ? indexStep with { Message = indexMessage } : indexStep);
+                    await OperationIndexManagement(operation, collection);
+                    if (steps != null) AddStep(steps, new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = nameof(OperationIndexManagement) }, commandMonitor, indexStartTimestamp);
                 }
                 else
                 {
-                    steps.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = "IndexAssureSkipped", Message = "Skipped — transaction active." });
+                    steps?.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = "IndexAssureSkipped", Message = "Skipped — transaction active." });
                 }
 
                 //NOTE: Set collection context for FlexibleGuidSerializer warnings
@@ -237,10 +239,11 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 //NOTE: Perform action
                 var actionStartTimestamp = Stopwatch.GetTimestamp();
                 var response = await action.Invoke(collection, session, ct);
-                var actionEndTimestamp = Stopwatch.GetTimestamp();
-                var actionMessage = FormatDriverCommands(commandMonitor, actionStartTimestamp, actionEndTimestamp);
-
-                steps.Add(new StepResponse { Timestamp = actionEndTimestamp, Step = "Action", Message = actionMessage });
+                if (steps != null)
+                {
+                    var actionEndTimestamp = Stopwatch.GetTimestamp();
+                    steps.Add(new StepResponse { Timestamp = actionEndTimestamp, Step = "Action", Message = FormatDriverCommands(commandMonitor, actionStartTimestamp, actionEndTimestamp) });
+                }
 
                 return response;
             }, _mongoDbService.GetServerKey(), _mongoDbService.GetMaxConnectionPoolSize(), BuildCallContext(callKey, functionName, operation, filter), cancellationToken);
@@ -259,39 +262,67 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             //NOTE: Finalize
             var endTimestamp = Stopwatch.GetTimestamp();
             var elapsed = GetElapsed(startAt, endTimestamp);
-            steps.Add(new StepResponse { Timestamp = endTimestamp, Step = "Finalize" });
-
-            var callSteps = steps.Select((x, index) =>
+            IReadOnlyList<CallStepInfo> callSteps = [];
+            if (steps != null)
             {
-                var from = index == 0 ? startAt : steps[index - 1].Timestamp;
-                var delta = GetElapsed(from, x.Timestamp);
-                return new CallStepInfo { Step = x.Step, Delta = delta, Message = x.Message };
-            }).ToList();
-            var ss = string.Join(", ", callSteps.Select(x => $"{x.Step}: {x.Delta.TotalMilliseconds}"));
+                steps.Add(new StepResponse { Timestamp = endTimestamp, Step = "Finalize" });
+                callSteps = ToCallSteps(steps, startAt);
+            }
 
-            ((MongoDbServiceFactory)_mongoDbServiceFactory).OnCallEnd(this, new CallEndEventArgs(callKey, elapsed, exception, count, callSteps, filterJsonProvider, explainProvider));
-            //_logger?.LogInformation("Executed {method} on {collection} took {elapsed} ms. [{steps}]", functionName, CollectionName, elapsed.TotalMilliseconds, ss);
-            var data = new Dictionary<string, object>
+            if (recording.Call)
+                ((MongoDbServiceFactory)_mongoDbServiceFactory).OnCallEnd(this, new CallEndEventArgs(callKey, elapsed, exception, count, callSteps, filterJsonProvider, explainProvider));
+
+            if (debugLog)
             {
-                { "Monitor", "MongoDB" },
-                { "Method", "Measure" },
-            };
-
-            var details = System.Text.Json.JsonSerializer.Serialize(data);
-            _logger?.LogDebug("Measured {Action} in {Elapsed} ms. {Details} [{steps}]", $"MongoDB.{CollectionName}.{functionName}", elapsed, details, ss);
+                var ss = string.Join(", ", callSteps.Select(x => $"{x.Step}: {x.Delta.TotalMilliseconds}"));
+                _logger.LogDebug("Measured {Action} in {Elapsed} ms. {Details} [{steps}]", $"MongoDB.{CollectionName}.{functionName}", elapsed, MeasureDetails, ss);
+            }
         }
     }
 
-    private StepResponse FireCallStartEvent(string functionName, Operation operation, Guid callKey)
+    private static readonly string MeasureDetails = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+    {
+        { "Monitor", "MongoDB" },
+        { "Method", "Measure" },
+    });
+
+    /// <summary>
+    /// What a call records, decided once at its start (#186). The step timeline (a step per stage, with the driver
+    /// commands) is built only when something reads it: a consumer of steps, <see cref="CallRecordingLevel.Full"/>, or
+    /// the debug log of step timings. While nothing consumes calls under <see cref="CallRecordingLevel.WhenConsumed"/>,
+    /// the call events are skipped as well. Without a recording state (no monitor wiring) everything is recorded.
+    /// The factory still gates each event, so a change of state during the call is handled there.
+    /// </summary>
+    private (bool Call, bool Steps) GetCallRecording(bool debugLog)
+    {
+        var state = ((MongoDbServiceFactory)_mongoDbServiceFactory).RecordingState;
+        if (state == null) return (true, true);
+        return (state.ShouldRecord, state.ShouldRecordSteps || debugLog);
+    }
+
+    private static void AddStep(List<StepResponse> steps, StepResponse step, ICommandMonitorService commandMonitor, long sinceTimestamp)
+    {
+        if (steps == null) return;
+        var message = FormatDriverCommands(commandMonitor, sinceTimestamp, Stopwatch.GetTimestamp());
+        steps.Add(message != null ? step with { Message = message } : step);
+    }
+
+    private static List<CallStepInfo> ToCallSteps(List<StepResponse> steps, long startAt)
+    {
+        var callSteps = new List<CallStepInfo>(steps.Count);
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var from = i == 0 ? startAt : steps[i - 1].Timestamp;
+            callSteps.Add(new CallStepInfo { Step = steps[i].Step, Delta = GetElapsed(from, steps[i].Timestamp), Message = steps[i].Message });
+        }
+
+        return callSteps;
+    }
+
+    private void FireCallStartEvent(string functionName, Operation operation, Guid callKey)
     {
         var fingerprint = new CollectionFingerprint { ConfigurationName = ConfigurationName ?? Constants.DefaultConfigurationName, DatabaseName = DatabaseName, CollectionName = CollectionName };
         ((MongoDbServiceFactory)_mongoDbServiceFactory).OnCallStart(this, new CallStartEventArgs(callKey, fingerprint, functionName, operation, _mongoDbServiceFactory.SourceName));
-
-        return new StepResponse
-        {
-            Timestamp = Stopwatch.GetTimestamp(),
-            Step = nameof(FireCallStartEvent)
-        };
     }
 
     // Metadata handed to the limiter so it can report what is queued vs executing. The filter renders lazily
@@ -325,7 +356,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         };
     }
 
-    private async Task<StepResponse> OperationIndexManagement(Operation operation, IMongoCollection<TEntity> collection)
+    private async Task OperationIndexManagement(Operation operation, IMongoCollection<TEntity> collection)
     {
         // Per the failed-index-recheck feature: index assurance is once-per-session at
         // first access. Update / Delete no longer arm a re-check on subsequent writes —
@@ -344,12 +375,6 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             default:
                 throw new ArgumentOutOfRangeException(nameof(operation), operation, null);
         }
-
-        return new StepResponse
-        {
-            Timestamp = Stopwatch.GetTimestamp(),
-            Step = nameof(OperationIndexManagement),
-        };
     }
 
     //Read
@@ -1205,13 +1230,15 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
 
         var callKey = Guid.NewGuid();
         var startAt = Stopwatch.GetTimestamp();
-        var steps = new List<StepResponse>();
+        var recording = GetCallRecording(debugLog: false); // this path writes no debug line
+        var steps = recording.Steps ? new List<StepResponse>() : null;
         var count = 0;
         Exception exception = null;
         Func<string> filterJsonProvider = null;
         Func<CancellationToken, Task<string>> explainProvider = null;
 
-        steps.Add(FireCallStartEvent(functionName, Operation.Read, callKey));
+        if (recording.Call) FireCallStartEvent(functionName, Operation.Read, callKey);
+        steps?.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = nameof(FireCallStartEvent) });
 
         IAsyncCursor<T> cursor = null;
         IMongoCollection<TEntity> collection = null;
@@ -1219,7 +1246,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         {
             try
             {
-                var setup = await OpenCursorWithinLimiterAsync(queryFactory, filterForObservability, steps, callKey, functionName, cancellationToken);
+                var setup = await OpenCursorWithinLimiterAsync(queryFactory, filterForObservability, steps, recording.Call, callKey, functionName, cancellationToken);
                 cursor = setup.Cursor;
                 collection = setup.Collection;
                 filterJsonProvider = setup.FilterJsonProvider;
@@ -1276,16 +1303,15 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
 
             var endTimestamp = Stopwatch.GetTimestamp();
             var elapsed = GetElapsed(startAt, endTimestamp);
-            steps.Add(new StepResponse { Timestamp = endTimestamp, Step = "Finalize" });
-
-            var callSteps = steps.Select((x, index) =>
+            IReadOnlyList<CallStepInfo> callSteps = [];
+            if (steps != null)
             {
-                var from = index == 0 ? startAt : steps[index - 1].Timestamp;
-                var delta = GetElapsed(from, x.Timestamp);
-                return new CallStepInfo { Step = x.Step, Delta = delta, Message = x.Message };
-            }).ToList();
+                steps.Add(new StepResponse { Timestamp = endTimestamp, Step = "Finalize" });
+                callSteps = ToCallSteps(steps, startAt);
+            }
 
-            ((MongoDbServiceFactory)_mongoDbServiceFactory).OnCallEnd(this, new CallEndEventArgs(callKey, elapsed, exception, count, callSteps, filterJsonProvider, explainProvider));
+            if (recording.Call)
+                ((MongoDbServiceFactory)_mongoDbServiceFactory).OnCallEnd(this, new CallEndEventArgs(callKey, elapsed, exception, count, callSteps, filterJsonProvider, explainProvider));
         }
     }
 
@@ -1293,6 +1319,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         Func<IMongoCollection<TEntity>, CancellationToken, Task<IAsyncCursor<T>>> queryFactory,
         FilterDefinition<TEntity> filterForObservability,
         List<StepResponse> steps,
+        bool recordCall,
         Guid callKey,
         string functionName,
         CancellationToken cancellationToken)
@@ -1302,17 +1329,16 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
 
         var response = await _databaseExecutor.ExecuteAsync(async ct =>
         {
-            steps.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = "Queue" });
+            steps?.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = "Queue" });
 
-            var commandMonitor = ((MongoDbServiceFactory)_mongoDbServiceFactory).CommandMonitor;
+            var commandMonitor = steps == null ? null : ((MongoDbServiceFactory)_mongoDbServiceFactory).CommandMonitor;
 
             var fetchStartTimestamp = Stopwatch.GetTimestamp();
             var fetchCollectionStep = await FetchCollectionAsync();
-            var fetchMessage = FormatDriverCommands(commandMonitor, fetchStartTimestamp, Stopwatch.GetTimestamp());
-            steps.Add(fetchMessage != null ? fetchCollectionStep with { Message = fetchMessage } : fetchCollectionStep);
+            AddStep(steps, fetchCollectionStep, commandMonitor, fetchStartTimestamp);
             var c = fetchCollectionStep.Value;
 
-            if (filterForObservability != null)
+            if (filterForObservability != null && recordCall)
             {
                 var serializer = c.DocumentSerializer;
                 var registry = c.Settings.SerializerRegistry;
@@ -1346,10 +1372,11 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
 
             var openStartTimestamp = Stopwatch.GetTimestamp();
             var cur = await queryFactory.Invoke(c, ct);
-            var openEndTimestamp = Stopwatch.GetTimestamp();
-            var openMessage = FormatDriverCommands(commandMonitor, openStartTimestamp, openEndTimestamp);
-
-            steps.Add(new StepResponse { Timestamp = openEndTimestamp, Step = "OpenCursor", Message = openMessage });
+            if (steps != null)
+            {
+                var openEndTimestamp = Stopwatch.GetTimestamp();
+                steps.Add(new StepResponse { Timestamp = openEndTimestamp, Step = "OpenCursor", Message = FormatDriverCommands(commandMonitor, openStartTimestamp, openEndTimestamp) });
+            }
 
             return (cur, c);
         }, _mongoDbService.GetServerKey(), _mongoDbService.GetMaxConnectionPoolSize(), BuildCallContext(callKey, functionName, Operation.Read, filterForObservability), cancellationToken);
