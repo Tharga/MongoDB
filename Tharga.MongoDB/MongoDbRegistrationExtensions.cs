@@ -59,6 +59,7 @@ public static class MongoDbRegistrationExtensions
         services.AddSingleton(new MonitorRecordingState { Level = o.Monitor?.CallRecordingLevel ?? Configuration.CallRecordingLevel.OnDemand });
 
         BsonSerializer.TryRegisterSerializer(new FlexibleGuidSerializer(o.GuidStorageFormat));
+        UnknownFields.Handling = o.UnknownFieldHandling;
 
         _actionEvent = o.ActionEvent;
         _actionEvent?.Invoke(new ActionEventArgs(new ActionEventArgs.ActionData { Message = $"Entering {nameof(AddMongoDB)}.", Level = LogLevel.Debug }, new ActionEventArgs.ContextData()));
@@ -303,6 +304,7 @@ public static class MongoDbRegistrationExtensions
         _actionEvent?.Invoke(new ActionEventArgs(new ActionEventArgs.ActionData { Message = $"Entering {nameof(UseMongoDB)}.", Level = LogLevel.Debug }, new ActionEventArgs.ContextData()));
 
         FlexibleGuidSerializer.Logger = app.Services.GetService<ILoggerFactory>()?.CreateLogger<FlexibleGuidSerializer>();
+        UnknownFields.Logger = app.Services.GetService<ILoggerFactory>()?.CreateLogger<PersistableEntityBase>();
 
         var databaseOptions = app.Services.GetService<IOptions<DatabaseOptions>>();
 
