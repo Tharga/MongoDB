@@ -534,6 +534,35 @@ services.AddMongoDB(o =>
 });
 ```
 
+### Fields the entity does not know (rolling deploys)
+When a document holds a field the entity class does not map, the field is put in the entity's `CatchAll`, and
+`EndInit` runs once the document is read. To deal with a field you removed or renamed, override `EndInit`: take the
+field out of `CatchAll` once handled, then call the base. With `AutoClean` on, the document is then written back
+without it.
+
+`UnknownFieldHandling` sets what the base does with any field still left:
+- **`Throw`** (default): the read throws an `InvalidOperationException` naming the entity and a field.
+- **`Warn`**: the document is read. Each unknown field is logged once per entity type and field, at Warning. The
+  fields stay on the entity, so writing it back keeps them instead of dropping them. An entity holding unknown fields
+  does not count as needing cleaning, so `AutoClean` and `CleanOnStartup` leave its document alone.
+
+Use `Warn` where a newer version of the application may write a field that an older one still serving does not
+know yet, as during a rolling deploy. With `Throw`, the older instance fails every read of such a document until it
+is replaced.
+
+```csharp
+services.AddMongoDB(o => o.UnknownFieldHandling = UnknownFieldHandling.Warn);
+```
+or in `appsettings.json`: `"MongoDB": { "UnknownFieldHandling": "Warn" }`.
+
+The setting applies to the whole process, not to one database or collection: the check runs while the driver
+deserializes the document, where no connection or collection is known. The warning is written by the
+`Tharga.MongoDB.PersistableEntityBase` logger, set up in `UseMongoDB`.
+
+A field added inside a sub-document is not covered: the driver rejects it with a `FormatException` unless the
+sub-document's class has `[BsonIgnoreExtraElements]` (which drops the field on a write-back) or a
+`[BsonExtraElements]` dictionary of its own.
+
 ## ConnectionStringLoader
 To dynamically use connectionstrings depending on *ConfigurationName* or other parameters it is possible to create a custom implementation of *ConnectionStringLoader*.
 If it is not implemented, or returns null, then the configuration in *IConfiguration* will be used.
