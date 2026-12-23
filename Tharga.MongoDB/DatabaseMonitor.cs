@@ -68,24 +68,10 @@ internal class DatabaseMonitor : IDatabaseMonitor
     {
         if (_started) throw new InvalidOperationException($"{nameof(DatabaseMonitor)} has already been started.");
 
-        if (_options.ReadyCallback != null)
-        {
-            var cacheLoaded = 0;
-            _options.ReadyCallback(serviceProvider, async () =>
-            {
-                if (Interlocked.CompareExchange(ref cacheLoaded, 1, 0) != 0) return;
-                try
-                {
-                    await _cache.LoadAsync();
-                    _logger.LogInformation("DatabaseMonitor cache loaded via ReadyCallback.");
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to load DatabaseMonitor cache via ReadyCallback.");
-                }
-            });
-        }
-        else
+        //NOTE: With ReadyCallback the connection strings arrive later, so the cache cannot be read now. UseMongoDB
+        //      invokes the callback (once, monitor or not) and its ready signal runs the startup steps, which call
+        //      LoadCacheWhenReadyAsync after the firewall is open.
+        if (_options.ReadyCallback == null)
         {
             // A connectivity failure while loading the persisted cache must not abort process
             // startup — the monitor starts degraded (empty cache, repopulated live on first
@@ -272,6 +258,23 @@ internal class DatabaseMonitor : IDatabaseMonitor
         finally
         {
             _started = true;
+        }
+    }
+
+    /// <summary>
+    /// Loads the persisted cache once the connection strings have arrived (<see cref="DatabaseOptions.ReadyCallback"/>).
+    /// Called by the startup steps that the ready signal runs; never throws.
+    /// </summary>
+    internal async Task LoadCacheWhenReadyAsync()
+    {
+        try
+        {
+            await _cache.LoadAsync();
+            _logger.LogInformation("DatabaseMonitor cache loaded via ReadyCallback.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load DatabaseMonitor cache via ReadyCallback.");
         }
     }
 

@@ -320,31 +320,81 @@ public static class MongoDbRegistrationExtensions
         //NOTE: Set up default configuration
         var repositoryConfiguration = app.Services.GetService<IRepositoryConfiguration>();
 
-        //NOTE: Checks if the Connection Strings will arrive later. If so we cannot start all features of the database, it will be done later.
-        var lateConnectionStrins = databaseOptions.Value.ReadyCallback != null;
+        //NOTE: Checks if the connection strings will arrive later. If so, the startup steps run when the application
+        //      signals, through the ReadyCallback, that they have arrived.
+        var lateConnectionStrings = databaseOptions.Value.ReadyCallback != null;
 
         var o = new UseMongoOptions
         {
             DatabaseUsage = new DatabaseUsage
             {
-                FirewallConfigurationNames = lateConnectionStrins ? [] : repositoryConfiguration.GetDatabaseConfigurationNames().ToArray()
+                //NOTE: When the connection strings arrive later the configuration names are not known yet. Left
+                //      empty, they are read when the strings are ready.
+                FirewallConfigurationNames = lateConnectionStrings ? [] : repositoryConfiguration.GetDatabaseConfigurationNames().ToArray()
             },
-            OpenFirewall = !lateConnectionStrins
+            OpenFirewall = true
         };
         options?.Invoke(o);
 
-        //NOTE: Firewall must be opened BEFORE the monitor starts, because the monitor
-        //      reads the _monitor collection which requires database access.
-        if (o.OpenFirewall && !lateConnectionStrins)
+        var monitorEnabled = databaseOptions.Value.Monitor?.Enabled ?? false;
+        DatabaseMonitor GetMonitor() => monitorEnabled ? app.Services.GetService<IDatabaseMonitor>() as DatabaseMonitor : null;
+
+        if (!lateConnectionStrings)
         {
-            var configCount = o.DatabaseUsage.FirewallConfigurationNames.Length;
+            //NOTE: Firewall and connectivity check run BEFORE the monitor starts, because the monitor reads the
+            //      _monitor collection, which requires database access.
+            OpenFirewallAndCheckConnectivityAsync(app, o, databaseOptions.Value, repositoryConfiguration, false).GetAwaiter().GetResult();
+            GetMonitor()?.Start(app.Services);
+            AssureIndexesAtStartupAsync(app, o, databaseOptions.Value, mongoDbInstance).GetAwaiter().GetResult();
+            return;
+        }
+
+        //NOTE: The monitor starts now so its API is usable; its cache is loaded when the connection strings are ready.
+        //      The steps run at most once: a later ready signal gets the first run's task.
+        var monitor = GetMonitor();
+        monitor?.Start(app.Services);
+        var startup = new Lazy<Task>(() => RunStartupWhenReadyAsync(app, o, databaseOptions.Value, repositoryConfiguration, mongoDbInstance, monitor));
+        databaseOptions.Value.ReadyCallback(app.Services, () => startup.Value);
+    }
+
+    /// <summary>
+    /// The startup steps for connection strings that arrive later: the same steps, in the same order, as
+    /// <see cref="UseMongoDB"/> runs for static ones, with the monitor cache load between the connectivity check and
+    /// the index assure. Never throws: the host has already started.
+    /// </summary>
+    private static async Task RunStartupWhenReadyAsync(IHost app, UseMongoOptions o, DatabaseOptions databaseOptions, IRepositoryConfiguration repositoryConfiguration, IMongoDbInstance mongoDbInstance, DatabaseMonitor monitor)
+    {
+        try
+        {
+            o.Logger?.LogInformation("Connection strings are ready. Running the MongoDB startup steps.");
+            await OpenFirewallAndCheckConnectivityAsync(app, o, databaseOptions, repositoryConfiguration, true);
+            if (monitor != null) await monitor.LoadCacheWhenReadyAsync();
+            await AssureIndexesAtStartupAsync(app, o, databaseOptions, mongoDbInstance);
+        }
+        catch (Exception e)
+        {
+            _actionEvent?.Invoke(new ActionEventArgs(new ActionEventArgs.ActionData { Message = e.Message, Level = LogLevel.Critical, Exception = e }, new ActionEventArgs.ContextData()));
+            o.Logger?.LogError(e, "MongoDB startup steps failed after the connection strings arrived.");
+        }
+    }
+
+    private static async Task OpenFirewallAndCheckConnectivityAsync(IHost app, UseMongoOptions o, DatabaseOptions databaseOptions, IRepositoryConfiguration repositoryConfiguration, bool lateConnectionStrings)
+    {
+        if (o.OpenFirewall)
+        {
+            var configurationNames = o.DatabaseUsage?.FirewallConfigurationNames ?? [];
+            if (lateConnectionStrings && configurationNames.Length == 0)
+            {
+                configurationNames = repositoryConfiguration.GetDatabaseConfigurationNames().ToArray();
+            }
+
             o.Logger?.LogInformation("Opening firewall for {count} database configuration(s): [{configs}]",
-                configCount, string.Join(", ", o.DatabaseUsage.FirewallConfigurationNames));
+                configurationNames.Length, string.Join(", ", configurationNames));
 
             var mongoDbFirewallStateService = app.Services.GetService<IMongoDbFirewallStateService>();
             var mongoDbServiceFactory = app.Services.GetService<IMongoDbServiceFactory>();
 
-            var monitorEnabled = databaseOptions.Value.Monitor?.Enabled ?? false;
+            var monitorEnabled = databaseOptions.Monitor?.Enabled ?? false;
             var mustWait = o.WaitToComplete || monitorEnabled;
 
             var task = Task.Run(async () =>
@@ -356,7 +406,7 @@ public static class MongoDbRegistrationExtensions
 
                 try
                 {
-                    foreach (var configurationName in o.DatabaseUsage.FirewallConfigurationNames)
+                    foreach (var configurationName in configurationNames)
                     {
                         var configuration = repositoryConfiguration.GetConfiguration(configurationName);
                         if (configuration.AccessInfo.HasFirewallConfiguration())
@@ -405,81 +455,70 @@ public static class MongoDbRegistrationExtensions
                     opened, alreadyOpen, skipped, failed);
             });
 
-            if (mustWait) Task.WaitAll(task);
+            if (mustWait) await task;
         }
 
         //NOTE: Connectivity pre-check. Verifies each configured connection is reachable (built on
-        //      the non-throwing IMongoDbService.GetInfoAsync probe) BEFORE the monitor starts, so
+        //      the non-throwing IMongoDbService.GetInfoAsync probe) BEFORE the monitor loads its cache, so
         //      an unreachable database produces an observable, logged, telemetered outcome instead
         //      of an unhandled abort. On failure: log Critical -> await StartupFailureCallback
-        //      (flush) -> fail-fast (throw) or degrade (continue). Skipped when connection strings
-        //      arrive later (ReadyCallback), mirroring the firewall-open skip above.
-        if (!lateConnectionStrins)
+        //      (flush) -> fail-fast (throw) or degrade (continue). When the connection strings arrived
+        //      later the host has already started, so FailFast cannot stop it: it degrades instead.
+        var connectivityState = app.Services.GetService<MongoDbConnectivityState>();
+        if (connectivityState == null) return;
+
+        var results = await connectivityState.CheckWithRetryAsync(o.StartupConnectivityRetryCount, o.StartupConnectivityRetryDelay, assureFirewall: true);
+
+        var unreachable = results.Where(r => !r.CanConnect).ToArray();
+        if (unreachable.Length == 0) return;
+
+        var failure = new MongoStartupFailure(unreachable);
+        o.Logger?.LogCritical("MongoDB startup connectivity check failed for {count} configuration(s): {summary}", unreachable.Length, failure.Summary);
+        _actionEvent?.Invoke(new ActionEventArgs(new ActionEventArgs.ActionData { Message = $"MongoDB startup connectivity check failed: {failure.Summary}", Level = LogLevel.Critical }, new ActionEventArgs.ContextData()));
+
+        if (o.StartupFailureCallback != null)
         {
-            var connectivityState = app.Services.GetService<MongoDbConnectivityState>();
-            if (connectivityState != null)
+            try
             {
-                var results = connectivityState
-                    .CheckWithRetryAsync(o.StartupConnectivityRetryCount, o.StartupConnectivityRetryDelay, assureFirewall: true)
-                    .GetAwaiter().GetResult();
-
-                var unreachable = results.Where(r => !r.CanConnect).ToArray();
-                if (unreachable.Length > 0)
-                {
-                    var failure = new MongoStartupFailure(unreachable);
-                    o.Logger?.LogCritical("MongoDB startup connectivity check failed for {count} configuration(s): {summary}", unreachable.Length, failure.Summary);
-                    _actionEvent?.Invoke(new ActionEventArgs(new ActionEventArgs.ActionData { Message = $"MongoDB startup connectivity check failed: {failure.Summary}", Level = LogLevel.Critical }, new ActionEventArgs.ContextData()));
-
-                    if (o.StartupFailureCallback != null)
-                    {
-                        try
-                        {
-                            o.StartupFailureCallback(failure, app.Services).GetAwaiter().GetResult();
-                        }
-                        catch (Exception ex)
-                        {
-                            o.Logger?.LogError(ex, "StartupFailureCallback threw.");
-                        }
-                    }
-
-                    if (o.StartupConnectivity == StartupConnectivityMode.FailFast)
-                        throw new MongoStartupConnectivityException(failure);
-
-                    o.Logger?.LogWarning("Starting in degraded mode — {count} configuration(s) unreachable. IMongoDbConnectivityState / health checks will report unhealthy until connectivity is restored.", unreachable.Length);
-                }
+                await o.StartupFailureCallback(failure, app.Services);
+            }
+            catch (Exception ex)
+            {
+                o.Logger?.LogError(ex, "StartupFailureCallback threw.");
             }
         }
 
-        if (databaseOptions.Value.Monitor?.Enabled ?? false)
-        {
-            var monitor = app.Services.GetService<IDatabaseMonitor>() as DatabaseMonitor;
-            monitor?.Start(app.Services);
-        }
+        if (o.StartupConnectivity == StartupConnectivityMode.FailFast && !lateConnectionStrings)
+            throw new MongoStartupConnectivityException(failure);
 
-        if (o.AssureIndex && databaseOptions.Value.AssureIndexAtStartup && !lateConnectionStrins)
+        o.Logger?.LogWarning("Starting in degraded mode — {count} configuration(s) unreachable. IMongoDbConnectivityState / health checks will report unhealthy until connectivity is restored.", unreachable.Length);
+    }
+
+    private static async Task AssureIndexesAtStartupAsync(IHost app, UseMongoOptions o, DatabaseOptions databaseOptions, IMongoDbInstance mongoDbInstance)
+    {
+        if (!o.AssureIndex || !databaseOptions.AssureIndexAtStartup) return;
+
+        var task = Task.Run(async () =>
         {
-            var task = Task.Run(async () =>
+            await StartupIndexAssurance.AssureMissingUniqueIndexesAsync(app.Services, mongoDbInstance, o.Logger);
+
+            try
             {
-                await StartupIndexAssurance.AssureMissingUniqueIndexesAsync(app.Services, mongoDbInstance, o.Logger);
-
-                try
+                var monitor = app.Services.GetService<IDatabaseMonitor>();
+                await foreach (var collectionInfo in monitor.GetInstancesAsync().Where(x => x.Registration == Registration.Static))
                 {
-                    var monitor = app.Services.GetService<IDatabaseMonitor>();
-                    await foreach (var collectionInfo in monitor.GetInstancesAsync().Where(x => x.Registration == Registration.Static))
-                    {
-                        await monitor.RestoreIndexAsync(collectionInfo, false);
-                        o.Logger?.LogInformation("Restore index for configuration {Configuration}, database {DatabaseName}, collection {CollectionName}.", collectionInfo.ConfigurationName, collectionInfo.DatabaseName, collectionInfo.CollectionName);
-                    }
+                    await monitor.RestoreIndexAsync(collectionInfo, false);
+                    o.Logger?.LogInformation("Restore index for configuration {Configuration}, database {DatabaseName}, collection {CollectionName}.", collectionInfo.ConfigurationName, collectionInfo.DatabaseName, collectionInfo.CollectionName);
                 }
-                catch (Exception e)
-                {
-                    _actionEvent?.Invoke(new ActionEventArgs(new ActionEventArgs.ActionData { Message = e.Message, Level = LogLevel.Critical, Exception = e }, new ActionEventArgs.ContextData()));
-                    o.Logger?.LogError(e, "Index assurance failed.");
-                }
-            });
+            }
+            catch (Exception e)
+            {
+                _actionEvent?.Invoke(new ActionEventArgs(new ActionEventArgs.ActionData { Message = e.Message, Level = LogLevel.Critical, Exception = e }, new ActionEventArgs.ContextData()));
+                o.Logger?.LogError(e, "Index assurance failed.");
+            }
+        });
 
-            if (o.WaitToComplete) Task.WaitAll(task);
-        }
+        if (o.WaitToComplete) await task;
     }
 
     internal static void RegisterCollection(this IServiceCollection services, IMongoDbInstance mongoDbInstance, Type serviceType, Type implementationType, string regTypeName)
