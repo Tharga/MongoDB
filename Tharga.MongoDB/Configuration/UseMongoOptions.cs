@@ -14,8 +14,9 @@ public record UseMongoOptions
     /// as a <see cref="MongoStartupConnectivityException"/> rather than an unhandled, untelemetered
     /// abort. Set to <see cref="StartupConnectivityMode.Degrade"/> to start degraded instead and
     /// surface the failure through <see cref="IMongoDbConnectivityState"/> / a health endpoint.
-    /// <para>The pre-check is skipped when <c>DatabaseOptions.ReadyCallback</c> is configured
-    /// (connection strings arrive later), mirroring the firewall-open skip.</para>
+    /// <para>When <c>DatabaseOptions.ReadyCallback</c> is configured (connection strings arrive later),
+    /// the pre-check runs when the strings are ready. The host has already started then, so an
+    /// unreachable connection degrades instead of throwing, whichever mode is set.</para>
     /// </summary>
     public StartupConnectivityMode StartupConnectivity { get; set; } = StartupConnectivityMode.FailFast;
 
@@ -59,7 +60,8 @@ public record UseMongoOptions
 
     /// <summary>
     /// Limit firewall openings to specific configurations.
-    /// If nothing is specified all defined configurations will be used.
+    /// If nothing is specified all defined configurations will be used. When the connection strings arrive
+    /// later (<c>DatabaseOptions.ReadyCallback</c>), they are read when the strings are ready.
     /// </summary>
     public DatabaseUsage DatabaseUsage { get; set; }
 

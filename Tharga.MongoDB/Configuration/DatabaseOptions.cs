@@ -228,10 +228,14 @@ public record DatabaseOptions
     public ExecuteLimiterOptions Limiter { get; set; } = new();
 
     /// <summary>
-    /// Optional callback that defers the monitor cache load until the system is ready.
-    /// When set, the monitor starts immediately (API is usable) but the cache load
-    /// is postponed until the provided callback action is invoked.
-    /// The cache is loaded at most once, even if the callback is invoked multiple times.
+    /// Optional callback for connection strings that arrive after startup, e.g. from a configuration service.
+    /// <c>UseMongoDB</c> invokes it once, whether or not the monitor is enabled, with a ready signal; call the signal
+    /// when the connection strings have arrived. The signal runs the startup steps that static connection strings
+    /// get in <c>UseMongoDB</c>, in the same order: firewall open, connectivity pre-check, monitor cache load and the
+    /// startup index assure, honouring <see cref="UseMongoOptions"/>. They run at most once; a later call returns
+    /// the first run's task. The host has already started by then, so an unreachable connection degrades instead
+    /// of throwing, even with <see cref="StartupConnectivityMode.FailFast"/>, and the signal's task does not fault.
+    /// The monitor starts at once (its API is usable) and loads its cache when the signal runs.
     /// Example usage:
     /// <code>
     /// o.ReadyCallback = (serviceProvider, onReady) =>
