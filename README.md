@@ -591,9 +591,50 @@ The setting applies to the whole process, not to one database or collection: the
 deserializes the document, where no connection or collection is known. The warning is written by the
 `Tharga.MongoDB.PersistableEntityBase` logger, set up in `UseMongoDB`.
 
-A field added inside a sub-document is not covered: the driver rejects it with a `FormatException` unless the
-sub-document's class has `[BsonIgnoreExtraElements]` (which drops the field on a write-back) or a
-`[BsonExtraElements]` dictionary of its own.
+#### Inside sub-documents
+A class stored inside the entity, as a member or in an array or list, gets none of this unless it derives from
+`SubDocumentBase`. Otherwise the driver's own rule applies: a field the class does not map fails the read with a
+`FormatException`, whatever `UnknownFieldHandling` says, unless the class has `[BsonIgnoreExtraElements]`, which drops
+the field when the document is written back.
+
+A sub-document deriving from `SubDocumentBase` is handled like the entity:
+- It has its own `CatchAll` and `EndInit`. Override `EndInit` to deal with a field you removed or renamed, then call
+  the base.
+- `UnknownFieldHandling` decides what happens to a field still left. `Throw` fails the read (the driver reports it as a
+  `FormatException` naming the member and the entity). `Warn` logs it once per sub-document type and field and keeps
+  it, so writing the entity back keeps it.
+- The entity's `NeedsCleaning()` counts its sub-documents, so `AutoClean`, `CleanOnStartup` and the monitor's clean
+  status include a field taken out of one. Under `Warn`, a field held anywhere in the document keeps the whole
+  document from being cleaned.
+
+```csharp
+public record Order : EntityBase
+{
+    public Address Delivery { get; init; }
+    public OrderLine[] Lines { get; init; }
+}
+
+public record Address : SubDocumentBase
+{
+    public string Street { get; init; }
+}
+
+public record OrderLine : SubDocumentBase
+{
+    public string Sku { get; init; }
+
+    public override void EndInit()
+    {
+        CatchAll?.Remove("Discount"); // removed in this version
+        base.EndInit();
+    }
+}
+```
+
+Sub-documents are found through members of the entity, or of another sub-document, declared as a type deriving from
+`SubDocumentBase` or as an array, list or other `IEnumerable<T>` of one. One in a member declared as `object`, an
+interface or a dictionary, or inside a class that does not derive from `SubDocumentBase`, is not found.
+`SubDocumentBase` is a record, as `PersistableEntityBase` is, so a sub-document has to be a record to use it.
 
 ## ConnectionStringLoader
 To dynamically use connectionstrings depending on *ConfigurationName* or other parameters it is possible to create a custom implementation of *ConnectionStringLoader*.
