@@ -767,7 +767,7 @@ If any connection is still unreachable after the retries, the failure is **logge
 - **`FailFast`** (default) — a `MongoStartupConnectivityException` is thrown. The process still exits as before, but the failure is now observable in your telemetry backend instead of an unhandled, untelemetered abort.
 - **`Degrade`** — the host starts anyway. `IMongoDbConnectivityState` reports the connection as unhealthy (and a registered health check reports unhealthy) until connectivity is restored, while the rest of the app keeps running and telemetry keeps flowing.
 
-The pre-check is skipped when `DatabaseOptions.ReadyCallback` is configured (connection strings arrive later), mirroring the firewall-open skip.
+With `DatabaseOptions.ReadyCallback` (connection strings that arrive later), the pre-check runs once the strings are ready, and an unreachable connection degrades instead of throwing; see [Connection strings that arrive later](#connection-strings-that-arrive-later-readycallback).
 
 ```csharp
 app.UseMongoDB(o =>
@@ -790,6 +790,37 @@ app.UseMongoDB(o =>
 ```
 
 > The library never references App Insights / OTel itself — the `StartupFailureCallback` is where you flush your own pipeline. It also logs `LogCritical` regardless, so the failure reaches any `ILogger` provider you have wired.
+
+### Connection strings that arrive later (`ReadyCallback`)
+When the connection strings come from a configuration service that delivers them after startup, set
+`DatabaseOptions.ReadyCallback`. `UseMongoDB` calls it once, whether or not the monitor is enabled, and hands it a
+ready signal. Call the signal when the strings have arrived:
+
+```csharp
+builder.AddMongoDB(o =>
+{
+    o.ReadyCallback = (serviceProvider, onReady) =>
+    {
+        var config = serviceProvider.GetService<IMyConfig>();
+        config.ConfigurationUpdatedEvent += async (_, _) =>
+        {
+            if (config.HasConfiguration) await onReady();
+        };
+    };
+});
+```
+
+The signal runs the startup steps that static connection strings get in `UseMongoDB`, in the same order: firewall
+open, connectivity pre-check, monitor cache load, and the startup index assure (`AssureIndexAtStartup`). The
+`UseMongoDB` options apply the same way. With `WaitToComplete`, the signal's task completes once every step is
+done; otherwise the index assure goes on in the background, as it does in `UseMongoDB`.
+
+- The steps run at most once. A later call of the signal returns the first run's task.
+- The configuration names are read when the strings are ready, unless `DatabaseUsage.FirewallConfigurationNames`
+  is set.
+- The host has already started by then, so an unreachable connection does not throw, even with `FailFast`. It is
+  logged at Critical, `StartupFailureCallback` is awaited, and the host runs degraded, with `IMongoDbConnectivityState`
+  reporting unhealthy. The signal's task does not fault.
 
 ### Health / readiness endpoint
 
