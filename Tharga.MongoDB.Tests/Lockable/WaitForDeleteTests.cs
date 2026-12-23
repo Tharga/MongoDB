@@ -45,7 +45,7 @@ public class WaitForDeleteTests : LockableTestBase
         await sut.PickForUpdateAsync(entity.Id, actor: firstActor);
 
         //Act
-        var act = () => sut.WaitForDeleteAsync(entity.Id, TimeSpan.FromSeconds(1), default, "test actor");
+        var act = () => sut.WaitForDeleteAsync(entity.Id, waitTimeout: TimeSpan.FromSeconds(1), actor: "test actor");
 
         //Assert
         await act.Should()
@@ -69,7 +69,7 @@ public class WaitForDeleteTests : LockableTestBase
         await sut.PickForUpdateAsync(entity.Id, actor: firstActor, timeout: TimeSpan.FromSeconds(1));
 
         //Act
-        await using var result = await sut.WaitForDeleteAsync(entity.Id, TimeSpan.FromSeconds(2));
+        await using var result = await sut.WaitForDeleteAsync(entity.Id, waitTimeout: TimeSpan.FromSeconds(2));
 
         //Assert
         result.Entity.Should().NotBeNull();

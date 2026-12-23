@@ -471,12 +471,22 @@ public class LockableRepositoryCollectionBase<TEntity, TKey> : RepositoryCollect
 
     public async Task<EntityScope<TEntity, TKey>> WaitForUpdateAsync(TKey id, TimeSpan? lockTimeout = null, TimeSpan? waitTimeout = null, string actor = null, Func<CallbackResult<TEntity>, Task> completeAction = default, CancellationToken cancellationToken = default)
     {
-        return await WaitForLock(id, lockTimeout, waitTimeout, actor, cancellationToken, CommitMode.Update, completeAction);
+        return await WaitForLockAsync(Builders<TEntity>.Filter.Eq(x => x.Id, id), null, false, lockTimeout, waitTimeout, actor, cancellationToken, CommitMode.Update, completeAction);
     }
 
     public async Task<EntityScope<TEntity, TKey>> WaitForDeleteAsync(TKey id, TimeSpan? lockTimeout = null, TimeSpan? waitTimeout = null, string actor = null, Func<CallbackResult<TEntity>, Task> completeAction = null, CancellationToken cancellationToken = default)
     {
-        return await WaitForLock(id, lockTimeout, waitTimeout, actor, cancellationToken, CommitMode.Delete, completeAction);
+        return await WaitForLockAsync(Builders<TEntity>.Filter.Eq(x => x.Id, id), null, false, lockTimeout, waitTimeout, actor, cancellationToken, CommitMode.Delete, completeAction);
+    }
+
+    public async Task<EntityScope<TEntity, TKey>> WaitForUpdateAsync(PickOptions<TEntity> pickOptions, TimeSpan? lockTimeout = null, TimeSpan? waitTimeout = null, string actor = null, Func<CallbackResult<TEntity>, Task> completeAction = null, CancellationToken cancellationToken = default)
+    {
+        return await WaitForLockAsync(FilterDefinition<TEntity>.Empty, pickOptions, true, lockTimeout, waitTimeout, actor, cancellationToken, CommitMode.Update, completeAction);
+    }
+
+    public async Task<EntityScope<TEntity, TKey>> WaitForDeleteAsync(PickOptions<TEntity> pickOptions, TimeSpan? lockTimeout = null, TimeSpan? waitTimeout = null, string actor = null, Func<CallbackResult<TEntity>, Task> completeAction = null, CancellationToken cancellationToken = default)
+    {
+        return await WaitForLockAsync(FilterDefinition<TEntity>.Empty, pickOptions, true, lockTimeout, waitTimeout, actor, cancellationToken, CommitMode.Delete, completeAction);
     }
 
     public async Task<LockScope<TEntity, TKey>> LockAsync(TKey id, TimeSpan? timeout = null, string actor = null, Func<CallbackResult<TEntity>, Task> completeAction = null, IClientSessionHandle session = null)
@@ -791,31 +801,62 @@ public class LockableRepositoryCollectionBase<TEntity, TKey> : RepositoryCollect
         return filter;
     }
 
-    private async Task<EntityScope<TEntity, TKey>> WaitForLock(TKey id, TimeSpan? lockTimeout, TimeSpan? waitTimeout, string actor, CancellationToken cancellationToken, CommitMode commitMode, Func<CallbackResult<TEntity>, Task> completeAction)
+    /// <summary>
+    /// How often a waiting call checks again when no release signal reaches it: a fifth of the wait, between 100 ms
+    /// and 5 s, so short waits keep their cadence and long ones stay responsive. Override to tune.
+    /// </summary>
+    protected virtual TimeSpan GetWaitRecheckInterval(TimeSpan waitTimeout)
     {
-        var actualTimeout = lockTimeout ?? waitTimeout ?? DefaultTimeout;
-        var recheckTimeInterval = actualTimeout / 5;
-        using var timeoutCts = new CancellationTokenSource(actualTimeout);
+        var interval = waitTimeout / 5;
+        if (interval < MinWaitRecheckInterval) return MinWaitRecheckInterval;
+        return interval > MaxWaitRecheckInterval ? MaxWaitRecheckInterval : interval;
+    }
+
+    private static readonly TimeSpan MinWaitRecheckInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan MaxWaitRecheckInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// The loop behind every <c>WaitFor*</c>. <paramref name="sorted"/> false: one document by id, which stops once its
+    /// state is final (locked by us, missing, or with an exception attached). True: the whole collection in
+    /// <paramref name="pickOptions"/> order, which goes on until a document is locked, an empty collection included.
+    /// </summary>
+    private async Task<EntityScope<TEntity, TKey>> WaitForLockAsync(FilterDefinition<TEntity> filter, PickOptions<TEntity> pickOptions, bool sorted, TimeSpan? lockTimeout, TimeSpan? waitTimeout, string actor, CancellationToken cancellationToken, CommitMode commitMode, Func<CallbackResult<TEntity>, Task> completeAction)
+    {
+        //NOTE: waitTimeout bounds the wait and lockTimeout the lease. Before #224 the wait fell back to lockTimeout
+        //      first, so a long lease stretched the wait and a short one cut it.
+        var waitBudget = waitTimeout ?? DefaultTimeout;
+        var lease = lockTimeout ?? DefaultTimeout;
+        var recheckInterval = GetWaitRecheckInterval(waitBudget);
+        using var timeoutCts = new CancellationTokenSource(waitBudget);
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
-        var waitHandles = new[] { _releaseEvent, linkedCts.Token.WaitHandle };
+        //NOTE: The id path asks why a miss happened (failIfLocked), to stop on a final state. The sorted path does not:
+        //      on the whole collection that would read every document on every poll, and for a queue a miss is the
+        //      normal state, not a fault.
+        var failIfLocked = !sorted;
 
         while (!linkedCts.Token.IsCancellationRequested)
         {
-            var result = await CreateLockAsync(Builders<TEntity>.Filter.Eq(x => x.Id, id), null, lockTimeout ?? DefaultTimeout, actor, commitMode, completeAction, true);
-            if (!result.ShouldWait) return HandleFinalResult(result);
-            WaitHandle.WaitAny(waitHandles, recheckTimeInterval);
+            var result = await CreateLockAsync(filter, pickOptions, lease, actor, commitMode, completeAction, failIfLocked);
+            if (IsFinal(result)) return HandleFinalResult(result);
+
+            //NOTE: Waits on the release signal without holding a thread; the recheck covers a missed signal.
+            await _releaseEvent.WaitOneAsync(recheckInterval, linkedCts.Token);
         }
 
         if (cancellationToken.IsCancellationRequested) throw new OperationCanceledException("The operation was canceled.");
 
-        var finalCheckResult = await CreateLockAsync(Builders<TEntity>.Filter.Eq(x => x.Id, id), null, lockTimeout ?? DefaultTimeout, actor, commitMode, completeAction, true);
-        if (!finalCheckResult.ShouldWait)
-        {
-            return HandleFinalResult(finalCheckResult);
-        }
+        var finalCheckResult = await CreateLockAsync(filter, pickOptions, lease, actor, commitMode, completeAction, failIfLocked);
+        if (IsFinal(finalCheckResult)) return HandleFinalResult(finalCheckResult);
 
-        throw new TimeoutException("No valid entity has been released for update.");
+        throw new TimeoutException(sorted
+            ? $"No document could be locked for {commitMode.ToString().ToLowerInvariant()} within {waitBudget}."
+            : "No valid entity has been released for update.");
+
+        bool IsFinal((EntityScope<TEntity, TKey> EntityScope, ErrorInfo errorInfo, bool ShouldWait) result)
+        {
+            return sorted ? result.EntityScope != null : !result.ShouldWait;
+        }
 
         EntityScope<TEntity, TKey> HandleFinalResult((EntityScope<TEntity, TKey> EntityScope, ErrorInfo errorInfo, bool ShouldWait) result)
         {

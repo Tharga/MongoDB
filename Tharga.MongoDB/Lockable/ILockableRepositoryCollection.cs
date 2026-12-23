@@ -70,6 +70,25 @@ public interface ILockableRepositoryCollection<TEntity, TKey> : IRepositoryColle
     Task<EntityScope<TEntity, TKey>> WaitForDeleteAsync(TKey id, TimeSpan? lockTimeout = null, TimeSpan? waitTimeout = null, string actor = null, Func<CallbackResult<TEntity>, Task> completeAction = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Waits until a document in the collection can be locked for update, and locks the first one in the order of
+    /// <see cref="PickOptions{TEntity}.Sort"/> (any one when no sort is given). Every document in the collection is a
+    /// candidate: use it where the collection is a queue. An empty collection is waited on until a document arrives,
+    /// rather than returning null. A document with an exception lock is never picked; find those with
+    /// <c>GetLockedAsync(LockMode.Exception)</c>.
+    /// <paramref name="waitTimeout"/> bounds the wait and throws <see cref="TimeoutException"/> when it runs out;
+    /// <paramref name="lockTimeout"/> is the lease on the document once locked. Both default to the collection's
+    /// default timeout. Takes no session: a transaction would be held open for the whole wait.
+    /// </summary>
+    Task<EntityScope<TEntity, TKey>> WaitForUpdateAsync(PickOptions<TEntity> pickOptions, TimeSpan? lockTimeout = null, TimeSpan? waitTimeout = null, string actor = null, Func<CallbackResult<TEntity>, Task> completeAction = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Waits until a document in the collection can be locked for delete, and locks the first one in the order of
+    /// <see cref="PickOptions{TEntity}.Sort"/>. Same semantics as the sorted
+    /// <see cref="WaitForUpdateAsync(PickOptions{TEntity}, TimeSpan?, TimeSpan?, string, Func{CallbackResult{TEntity}, Task}, CancellationToken)"/>.
+    /// </summary>
+    Task<EntityScope<TEntity, TKey>> WaitForDeleteAsync(PickOptions<TEntity> pickOptions, TimeSpan? lockTimeout = null, TimeSpan? waitTimeout = null, string actor = null, Func<CallbackResult<TEntity>, Task> completeAction = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Locks a single document without pre-committing to update-vs-delete. The decision is taken at commit time
     /// via <see cref="LockScope{TEntity, TKey}.CommitAsync(CommitMode, TEntity)"/>.
     /// </summary>
