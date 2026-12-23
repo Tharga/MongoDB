@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using MongoDB.Bson;
@@ -46,7 +48,7 @@ public class WaitForUpdateTests : LockableTestBase
         await sut.PickForUpdateAsync(entity.Id, actor: firstActor);
 
         //Act
-        var act = () => sut.WaitForUpdateAsync(entity.Id, TimeSpan.FromSeconds(1), default, "test actor");
+        var act = () => sut.WaitForUpdateAsync(entity.Id, waitTimeout: TimeSpan.FromSeconds(1), actor: "test actor");
 
         //Assert
         await act.Should()
@@ -70,7 +72,7 @@ public class WaitForUpdateTests : LockableTestBase
         await sut.PickForUpdateAsync(entity.Id, actor: firstActor, timeout: TimeSpan.FromSeconds(1));
 
         //Act
-        await using var result = await sut.WaitForUpdateAsync(entity.Id, TimeSpan.FromSeconds(2));
+        await using var result = await sut.WaitForUpdateAsync(entity.Id, waitTimeout: TimeSpan.FromSeconds(2));
 
         //Assert
         result.Entity.Should().NotBeNull();
@@ -140,5 +142,46 @@ public class WaitForUpdateTests : LockableTestBase
         item.Should().NotBeNull();
         item.Lock.Should().NotBeNull();
         item.Lock.ExceptionInfo.Should().BeNull();
+    }
+
+    // GitHub #224: the wait budget fell back to lockTimeout before waitTimeout, so a long lease stretched the wait
+    // and a short lease cut it.
+    [Fact]
+    [Trait("Category", "Database")]
+    public async Task LockTimeoutDoesNotStretchTheWait()
+    {
+        //Arrange
+        var sut = new LockableTestRepositoryCollection(_mongoDbServiceFactory);
+        var entity = new LockableTestEntity { Id = ObjectId.GenerateNewId() };
+        await sut.AddAsync(entity);
+        await sut.PickForUpdateAsync(entity.Id, actor: "holder");
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var stopwatch = Stopwatch.StartNew();
+
+        //Act
+        var act = () => sut.WaitForUpdateAsync(entity.Id, lockTimeout: TimeSpan.FromMinutes(5), waitTimeout: TimeSpan.FromMilliseconds(500), cancellationToken: guard.Token);
+
+        //Assert
+        await act.Should().ThrowAsync<TimeoutException>();
+        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    [Trait("Category", "Database")]
+    public async Task ShortLeaseDoesNotCutTheWait()
+    {
+        //Arrange — the holder's lock expires after 1.5 s; the waiter asks for a 1 s lease inside a 10 s wait.
+        var sut = new LockableTestRepositoryCollection(_mongoDbServiceFactory);
+        var entity = new LockableTestEntity { Id = ObjectId.GenerateNewId() };
+        await sut.AddAsync(entity);
+        await sut.PickForUpdateAsync(entity.Id, actor: "holder", timeout: TimeSpan.FromSeconds(1.5));
+
+        //Act
+        await using var result = await sut.WaitForUpdateAsync(entity.Id, lockTimeout: TimeSpan.FromSeconds(1), waitTimeout: TimeSpan.FromSeconds(10));
+
+        //Assert
+        result.Should().NotBeNull();
+        var item = await sut.GetOneAsync(entity.Id);
+        (item.Lock.ExpireTime - item.Lock.LockTime).Should().BeCloseTo(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(50));
     }
 }
