@@ -162,6 +162,16 @@ public record DatabaseOptions
     public GuidStorageFormat GuidStorageFormat { get; set; } = GuidStorageFormat.Standard;
 
     /// <summary>
+    /// What happens when a document holds a field the entity class does not know.
+    /// Throw (the default) fails the read. Warn reads the document, logs each unknown field once per entity type
+    /// and field at Warning, and keeps the fields on the entity so a write-back does not drop them; use it when a
+    /// newer version of the application may write fields an older one still serving does not know, as during a
+    /// rolling deploy. Applies to the whole process: the check runs while the driver deserializes a document,
+    /// where no connection or collection is known.
+    /// </summary>
+    public UnknownFieldHandling UnknownFieldHandling { get; set; } = UnknownFieldHandling.Throw;
+
+    /// <summary>
     /// Enable or disable the assurance of incexes.
     /// By default, indexes are assured.
     /// </summary>
