@@ -1,8 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Linq;
 using MongoDB.Bson.Serialization.Attributes;
 using Tharga.MongoDB.Internals;
 
@@ -15,15 +13,19 @@ public abstract record PersistableEntityBase : ISupportInitialize
     protected Dictionary<string, object> CatchAll { get; init; }
 
     /// <summary>
-    /// True when the document held fields the class does not map and <see cref="EndInit"/> handled them, so writing
-    /// the entity back stores it without them. False while unknown fields are held under
-    /// <see cref="UnknownFieldHandling.Warn"/>: writing back from an instance that does not know them could overwrite
-    /// a newer writer's changes.
+    /// True when the document held fields the classes do not map, on the entity or in any of its
+    /// <see cref="SubDocumentBase"/> sub-documents, and their <c>EndInit</c> handled them, so writing the entity back
+    /// stores it without them. False while an unknown field is held anywhere in the document under
+    /// <see cref="UnknownFieldHandling.Warn"/>: writing back from an instance that does not know it could overwrite a
+    /// newer writer's changes.
     /// </summary>
     public virtual bool NeedsCleaning()
     {
-        if (CatchAll == null) return false;
-        return !(CatchAll.Count > 0 && UnknownFields.Handling == UnknownFieldHandling.Warn);
+        var read = CatchAll != null;
+        var held = CatchAll is { Count: > 0 };
+        SubDocuments.Walk(this, ref read, ref held);
+
+        return read && !(held && UnknownFields.Handling == UnknownFieldHandling.Warn);
     }
 
     public virtual void BeginInit()
@@ -37,18 +39,6 @@ public abstract record PersistableEntityBase : ISupportInitialize
     /// </summary>
     public virtual void EndInit()
     {
-        if (CatchAll == null) return;
-
-        if (CatchAll.Any())
-        {
-            if (UnknownFields.Handling == UnknownFieldHandling.Warn)
-            {
-                UnknownFields.Report(GetType(), CatchAll.Keys);
-                return;
-            }
-
-            var message = $"There are {CatchAll.Count} unhandled fields for entity '{GetType().Name}'. One example is '{CatchAll.First().Key}'. If a field is removed or changed the action fo that field needs to be explicitly handled.";
-            throw new InvalidOperationException(message);
-        }
+        UnknownFields.HandleRemaining(GetType(), "entity", CatchAll);
     }
 }
