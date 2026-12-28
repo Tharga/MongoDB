@@ -1908,7 +1908,15 @@ internal class DatabaseMonitor : IDatabaseMonitor
             if (_staticLookup != null) return (_staticLookup, _dynamicLookup, _dynamicByNameLookup);
 
             var staticLookup = BuildStaticLookup(GetStaticCollectionsFromCodeCore(), _options.DefaultConfigurationName);
-            var a = GetDynamicRegistrations(staticLookup.Select(x => new DatabaseContext { ConfigurationName = x.Key.Item1 })).ToArray();
+
+            // Learn the dynamic collections in every configuration the host has, not only in those with a static
+            // collection: a host without one, or a configuration without one, would otherwise list them as not in
+            // code (#234). The names are read directly, since GetConfigurations requires the monitor to have started.
+            var configurationNames = staticLookup.Keys.Select(x => x.Item1)
+                .Concat(_repositoryConfiguration.GetDatabaseConfigurationNames())
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Distinct();
+            var a = GetDynamicRegistrations(configurationNames.Select(x => new DatabaseContext { ConfigurationName = x })).ToArray();
             var b = a.GroupBy(x => x.Type).ToArray();
             var c = b.Where(x => x.Count() > 1).ToArray();
             var d = b.Select(x => x.First());
@@ -2235,7 +2243,19 @@ internal class DatabaseMonitor : IDatabaseMonitor
                 var colType = _mongoDbInstance.RegisteredCollections.FirstOrDefault(x => x.Key.Name == registeredCollection.Key.Name).Key;
                 foreach (var databaseContext in ctx)
                 {
-                    var collection = _collectionProvider.GetCollection(colType, databaseContext) as RepositoryCollectionBase;
+                    RepositoryCollectionBase collection;
+                    try
+                    {
+                        collection = _collectionProvider.GetCollection(colType, databaseContext) as RepositoryCollectionBase;
+                    }
+                    catch (Exception e)
+                    {
+                        // A configuration that cannot build a collection, such as a connection string that is not
+                        // MongoDB's, is skipped, so the lookups still complete for the others (#234). Only the type is
+                        // logged: the driver's message holds the whole connection string, password included.
+                        _logger?.LogDebug("Skipping dynamic registration for {Collection} in configuration {Configuration}: the collection cannot be built ({Error}).", registeredCollection.Key.Name, databaseContext.ConfigurationName?.Value, e.GetBaseException().GetType().Name);
+                        continue;
+                    }
 
                     if (collection == null)
                     {
