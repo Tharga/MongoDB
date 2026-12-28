@@ -505,6 +505,11 @@ If another database is implemented, the fallback of 1000 will be used as fetch s
 
 The 'Default' database will have the firewall opened, if hosted in Atlas MongoDB.
 
+Each entry under `ConnectionStrings` whose value starts with `mongodb://` or `mongodb+srv://` is a database
+configuration. Other connection strings in the section, such as SQL Server or Redis, are left alone: they are not
+checked at startup, opened in the firewall or listed by the monitor. The default configuration is always used, and so
+is an entry with an empty value (filled in by user secrets, the environment or a `ConnectionStringLoader`).
+
 ```
   "ConnectionStrings": {
     "Default": "mongodb://localhost:27017/Tharga{environment}_Sample{part}",

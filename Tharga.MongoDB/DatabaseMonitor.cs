@@ -380,8 +380,20 @@ internal class DatabaseMonitor : IDatabaseMonitor
         foreach (var context in contexts)
         {
             _logger?.LogDebug("Scanning context {Index} of {Total}: {Configuration}.{DatabasePart}.{Collection} [{Elapsed:N0}s]", ++index, total, context.ConfigurationName, context.DatabasePart, context.CollectionName, sw.Elapsed.TotalSeconds);
-            var mongoDbService = _mongoDbServiceFactory.GetMongoDbService(() => context);
-            var databaseName = mongoDbService.GetDatabaseName();
+            IMongoDbService mongoDbService;
+            string databaseName;
+            try
+            {
+                mongoDbService = _mongoDbServiceFactory.GetMongoDbService(() => context);
+                databaseName = mongoDbService.GetDatabaseName();
+            }
+            catch (Exception e)
+            {
+                //NOTE: One configuration that cannot be used (a malformed connection string) must not stop the listing
+                //      of the others (#239). Only the type is logged: a driver message can hold the connection string.
+                _logger?.LogWarning("The collection scan skips configuration {Configuration}: it cannot be used ({Error}).", context.ConfigurationName, e.GetBaseException().GetType().Name);
+                continue;
+            }
 
             if (!DatabaseNameRules.IsValid(databaseName))
             {
