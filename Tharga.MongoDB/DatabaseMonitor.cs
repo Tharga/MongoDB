@@ -2011,9 +2011,9 @@ internal class DatabaseMonitor : IDatabaseMonitor
 
     private async IAsyncEnumerable<CollectionInfo> GetCollectionsFromAllDbs(IMongoDbService mongoDbService, string filter, HashSet<string> currentDbKeys, HashSet<string> visited, Stopwatch sw)
     {
+        // The filter is for collection names, here as in a normal scan; a database is never skipped by its name (#236).
         foreach (var database in mongoDbService.GetDatabases())
         {
-            if (filter != null && !database.ProtectCollectionName().Contains(filter)) continue;
             await foreach (var info in GetCollectionsFromDb(mongoDbService, database, filter, currentDbKeys, visited, sw))
             {
                 yield return info;
@@ -2056,10 +2056,13 @@ internal class DatabaseMonitor : IDatabaseMonitor
         await foreach (var meta in mongoDbService.GetCollectionsWithMetaAsync(databaseName, includeDetails: false))
         {
             if (meta.CollectionName.StartsWith("_")) continue;
-            if (filter != null && !meta.CollectionName.ProtectCollectionName().Contains(filter)) continue;
 
+            // Record the collection as present before the filter: the end of the scan removes every cached collection
+            // not recorded, so one the filter leaves out would otherwise be forgotten with what was learned of it (#236).
             var key = $"{meta.ConfigurationName}.{meta.DatabaseName}.{meta.CollectionName}";
             currentDbKeys.Add(key);
+
+            if (filter != null && !meta.CollectionName.ProtectCollectionName().Contains(filter)) continue;
 
             if (!visited.Add(key)) continue;
 
