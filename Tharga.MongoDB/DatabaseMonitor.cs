@@ -87,6 +87,8 @@ internal class DatabaseMonitor : IDatabaseMonitor
             }
         }
 
+        KeepCollectionInfoCacheInStep(serviceProvider.GetService(typeof(CollectionInfoCache)) as CollectionInfoCache);
+
         try
         {
             _mongoDbServiceFactory.CollectionAccessEvent += (_, e) =>
@@ -1227,6 +1229,55 @@ internal class DatabaseMonitor : IDatabaseMonitor
 
         var sources = _collectionSources.GetOrAdd(fingerprintKey, _ => new System.Collections.Concurrent.ConcurrentDictionary<string, bool>());
         sources[localSource] = true;
+    }
+
+    /// <summary>
+    /// Keeps the Collections tab's shared <see cref="CollectionInfoCache"/> in step with this monitor's changes and drops,
+    /// whether or not a page is open (#235). Only while the cache is in use: a page fills it whole on its first load, so
+    /// a lone entry is never taken for the whole list. Subscribed at start, before any page, so the cache is current
+    /// when a page's own handler runs.
+    /// </summary>
+    private void KeepCollectionInfoCacheInStep(CollectionInfoCache infoCache)
+    {
+        if (infoCache == null) return;
+
+        CollectionInfoChangedEvent += (_, e) =>
+        {
+            try
+            {
+                if (e.CollectionInfo != null && !infoCache.IsEmpty) infoCache.Upsert(e.CollectionInfo);
+            }
+            catch (Exception exception)
+            {
+                _logger?.LogWarning(exception, "Could not update the collection info cache for {Key}.", e.CollectionInfo?.Key);
+            }
+        };
+
+        CollectionDroppedEvent += (_, e) =>
+        {
+            try
+            {
+                foreach (var info in infoCache.GetAll().Where(x => IsDropped(x, e)))
+                    infoCache.Remove(info.Key);
+            }
+            catch (Exception exception)
+            {
+                _logger?.LogWarning(exception, "Could not remove the dropped collection {Collection} in {Database} from the collection info cache.", e.CollectionName, e.DatabaseName);
+            }
+        };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="info"/> is the collection a drop reports. By the resolved database, collection and
+    /// configuration when the event carries them; otherwise by the registration-time context, for older callers.
+    /// </summary>
+    internal static bool IsDropped(CollectionInfo info, CollectionDroppedEventArgs e)
+    {
+        return e.DatabaseName != null
+            ? info.DatabaseName == e.DatabaseName
+              && info.CollectionName == e.CollectionName
+              && (e.ConfigurationName == null || info.ConfigurationName?.Value == e.ConfigurationName)
+            : info.ToDatabaseContext() == e.DatabaseContext;
     }
 
     private void RaiseLocalCollectionInfoChanged(CollectionInfo info)

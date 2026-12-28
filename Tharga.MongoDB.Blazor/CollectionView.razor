@@ -195,10 +195,7 @@ else
     {
         if (_disposed || _all == null) return;
 
-        // Keep the shared cache in step: the next visit draws from it first, and would otherwise show the state from
-        // before this change, such as a collection's Clean (#231). Only once it is in use, so a lone entry is never
-        // taken for the whole list.
-        if (!InfoCache.IsEmpty) InfoCache.Upsert(info);
+        // The monitor has already put this change in the shared cache, open page or not (#231, #235).
 
         var item = _all.FirstOrDefault(x => x.Key == info.Key);
 
@@ -282,11 +279,7 @@ else
                   && (e.ConfigurationName == null || x.ConfigurationName?.Value == e.ConfigurationName)
                 : x.ToDatabaseContext() == e.DatabaseContext;
 
-        foreach (var dropped in _all.Where(Matches))
-        {
-            InfoCache.Remove(dropped.Key);
-        }
-
+        // The monitor has already removed it from the shared cache, open page or not (#235).
         _all = _all.Where(x => !Matches(x)).ToArray();
         await ReloadDataAsync();
     }
