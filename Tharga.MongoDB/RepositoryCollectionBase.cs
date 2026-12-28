@@ -57,7 +57,7 @@ public abstract class RepositoryCollectionBase<TEntity, TKey> : RepositoryCollec
     internal override string ServerName => (_mongoDbService as IMongoDbServiceInternal)?.ServerName ?? _mongoDbService.GetDatabaseHostName();
     internal override string DatabaseName => _mongoDbService.GetDatabaseName();
     public override string CollectionName => _databaseContext?.CollectionName ?? DefaultCollectionName;
-    public virtual string DatabasePart => _databaseContext?.CollectionName;
+    public virtual string DatabasePart => _databaseContext?.DatabasePart;
     public override string ConfigurationName => _databaseContext?.ConfigurationName;
     public virtual bool AutoClean => _mongoDbService.GetAutoClean();
     public virtual bool CleanOnStartup => _mongoDbService.GetCleanOnStartup();
