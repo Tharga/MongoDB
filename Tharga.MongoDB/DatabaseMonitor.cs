@@ -308,8 +308,13 @@ internal class DatabaseMonitor : IDatabaseMonitor
             if (!IsConfigurationLocal(fingerprint.ConfigurationName?.Value))
                 return cached;
 
+            // Look in the collection's own database: the service is the configuration's, and a dynamic collection's
+            // database need not be its default one (#231).
             var mongoDbService = GetMongoDbService(fingerprint);
-            if (await mongoDbService.DoesCollectionExist(fingerprint.CollectionName))
+            var exists = await mongoDbService
+                .GetCollectionsWithMetaAsync(fingerprint.DatabaseName, collectionNameFilter: fingerprint.CollectionName, includeDetails: false)
+                .AnyAsync();
+            if (exists)
             {
                 var cleanInfo = await mongoDbService.ReadCleanInfoAsync(fingerprint.DatabaseName, fingerprint.CollectionName);
                 var enriched = EnrichCachedEntry(cached, fingerprint, cleanInfo);

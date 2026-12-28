@@ -61,7 +61,8 @@ public class Issue185SchemaDriftTests
         var clean = new CleanInfo { SchemaFingerprint = "fp", CleanedAt = DateTime.UtcNow, DocumentsCleaned = 3 };
 
         var serviceMock = new Mock<IMongoDbService>();
-        serviceMock.Setup(s => s.DoesCollectionExist("TestCol")).ReturnsAsync(true);
+        // The existence check looks in the collection's own database, not the service's default one (#231).
+        serviceMock.Setup(s => s.GetCollectionsWithMetaAsync("TestDb", "TestCol", false)).Returns(() => Meta("TestDb", "TestCol"));
         serviceMock.Setup(s => s.ReadCleanInfoAsync("TestDb", "TestCol")).ReturnsAsync(clean);
 
         var factoryMock = new Mock<IMongoDbServiceFactory>();
@@ -101,5 +102,21 @@ public class Issue185SchemaDriftTests
 
         result.Clean.Should().Be(clean);
         cacheMock.Verify(c => c.Set(key, It.Is<CollectionInfo>(i => i.Clean == clean)), Times.Once);
+    }
+
+    private static async IAsyncEnumerable<CollectionMeta> Meta(string databaseName, string collectionName)
+    {
+        await Task.CompletedTask;
+        yield return new CollectionMeta
+        {
+            ConfigurationName = "Default",
+            DatabaseName = databaseName,
+            CollectionName = collectionName,
+            Server = "localhost:27017",
+            DocumentCount = 0,
+            Size = 0,
+            Types = [],
+            Indexes = [],
+        };
     }
 }
