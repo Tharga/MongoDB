@@ -66,7 +66,7 @@ else
         {
         @* Collection, function and operation are filtered in their columns: a drop-down of every value seen grew
            without bound. Source and database keep their drop-downs above, so their columns have no filter. *@
-        <RadzenDataGrid Data="_model" TItem="CallInfo"
+        <RadzenDataGrid @ref="_grid" Data="_model" TItem="CallInfo"
                         AllowFiltering="true" FilterMode="FilterMode.Simple" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                         AllowSorting="true"
                         AllowPaging="true" PageSize="8" PageSizeOptions="[8, 16, 32, 64]"
@@ -111,7 +111,8 @@ else
 
     private string[] _sources;
     private string[] _databases;
-    private CallInfo[] _model;
+    private List<CallInfo> _model;
+    private RadzenDataGrid<CallInfo> _grid;
     private bool _showConfiguration;
     private bool _showDatabase;
     private bool _showSource;
@@ -182,8 +183,10 @@ else
             await InvokeAsync(async () =>
             {
                 UpdateFilterOptions();
-                if (SelectedTab == "Ongoing")
-                    await ReloadDataAsync();
+                // Every call list follows the calls, not only Ongoing (#237). The call library throttles this
+                // event, so the view needs no throttle of its own. The Queue view reads its own data.
+                if (SelectedTab != "Queue")
+                    await RefreshRowsAsync();
                 StateHasChanged();
             });
         }
@@ -231,15 +234,39 @@ else
         }
     }
 
+    // A new list: the grid starts over (column filters, sort and page), as it should when the view or a drop-down
+    // changes.
     private async Task ReloadDataAsync()
     {
+        _model = LoadRows().ToList();
+    }
+
+    // A call change refills the grid's own list instead. Given a new list, the grid clears its column filters and sort
+    // and goes back to the first page (RadzenDataGrid.OnDataChanged), which on a busy host would happen twice a second
+    // (#237).
+    private async Task RefreshRowsAsync()
+    {
+        if (_model == null || _grid == null)
+        {
+            await ReloadDataAsync();
+            return;
+        }
+
+        var rows = LoadRows();
+        _model.Clear();
+        _model.AddRange(rows);
+        await _grid.Reload();
+    }
+
+    private CallInfo[] LoadRows()
+    {
         _all = DatabaseMonitor.GetCalls(SelectedCallType).ToArray();
-        _model = _all
+        _showConfiguration = _all.Select(x => x.Fingerprint.ConfigurationName).Distinct().Count() > 1;
+        _showDatabase = _all.Select(x => x.Fingerprint.DatabaseName).Distinct().Count() > 1;
+        return _all
             .Where(x => SelectedSources == null || !SelectedSources.Any() || SelectedSources.Contains(x.SourceName))
             .Where(x => SelectedDatabases == null || !SelectedDatabases.Any() || SelectedDatabases.Contains(x.Fingerprint.DatabaseName))
             .ToArray();
-        _showConfiguration = _all.Select(x => x.Fingerprint.ConfigurationName).Distinct().Count() > 1;
-        _showDatabase = _all.Select(x => x.Fingerprint.DatabaseName).Distinct().Count() > 1;
     }
 
     public async Task RefreshAsync()
