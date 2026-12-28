@@ -19,6 +19,9 @@ is switched or the page is reloaded, and the tab looks as if calls are not being
 2. **The grid keeps its state across a reload**: column filters, sort, page and page size. Checked in the browser. If a
    reload sends the grid back to the first page, keep the page, so someone reading page three is not thrown back twice
    a second.
+   Found: a new `Data` list makes the Radzen grid clear its column filters and sort and go to the first page
+   (`RadzenDataGrid.OnDataChanged` → `Reset`), and the Ongoing view already did this on every call change. So a call
+   change refills the grid's own list and reloads the grid; a view or drop-down change still starts over.
 3. **Tests first.** A source-scan test, like `BlazorMonitorGridFilterTests` (the test project has no component-test
    infrastructure): `OnCallChanged` reloads the rows whatever call list is shown, not only for Ongoing. Red now.
 4. **Browser check** on the sample app: with Last open, calls made in another tab appear without switching views; the
