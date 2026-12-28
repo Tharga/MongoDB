@@ -33,9 +33,14 @@
       Other limits seen, not changed here: the page draws from the shared cache, so a collection created while no
       monitor page is open is not listed until a restart; and a `NotInCode` entry saved by the dialog stays so after a
       restart until the collection is used.
-- [~] 5. Verify: mutations turn the tests red; Release build with 0 warnings; the full suite and the CI set
+- [x] 5. Verify: mutations turn the tests red; Release build with 0 warnings; the full suite and the CI set
       (`--filter-not-trait "Category=Database"`) on both frameworks.
-- [ ] 6. Close out: archive `feature.md` with an Outcome to `done/monitor-tenant-collection-lookup.md`, add the Done
+      First run: `Issue185SchemaDriftTests.GetInstanceAsync_EnrichesCachedEntry_WithCleanInfoFromDatabase` failed (also
+      in the CI set). It mocked `DoesCollectionExist`; now it mocks `GetCollectionsWithMetaAsync` for `TestDb` only,
+      which also pins the database. Mutation (check in the default database): that test and the 3 tenant tests fail,
+      the 4 pins pass. Release build: 0 warnings. Full suite: 2,246 (both frameworks), 0 failed, 16 skipped. CI set:
+      1,328, 0 failed.
+- [~] 6. Close out: archive `feature.md` with an Outcome to `done/monitor-tenant-collection-lookup.md`, add the Done
       entry, remove `plan/`, commit, then push and open the PR (with approval).
 
 ## Notes
