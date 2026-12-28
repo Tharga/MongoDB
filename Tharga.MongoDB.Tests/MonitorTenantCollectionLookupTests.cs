@@ -45,20 +45,6 @@ public class MonitorTenantCollectionLookupTests : IDisposable
         }
     }
 
-    public record TenantLookupStaticEntity : EntityBase;
-
-    /// <summary>
-    /// Not used by the tests. The monitor resolves dynamic registrations only for configurations that have a static
-    /// collection, so a host with nothing else registered lists every dynamic collection as not in code.
-    /// </summary>
-    public class TenantLookupStaticCollection : DiskRepositoryCollectionBase<TenantLookupStaticEntity>
-    {
-        public TenantLookupStaticCollection(IMongoDbServiceFactory mongoDbServiceFactory, ILogger<TenantLookupStaticCollection> logger)
-            : base(mongoDbServiceFactory, logger)
-        {
-        }
-    }
-
     private IServiceProvider Start()
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
@@ -67,7 +53,7 @@ public class MonitorTenantCollectionLookupTests : IDisposable
         {
             o.AutoRegisterRepositories = false;
             o.AutoRegisterCollections = false;
-            o.RegisterCollections = [new CollectionType<TenantLookupCollection>(), new CollectionType<TenantLookupStaticCollection>()];
+            o.RegisterCollections = [new CollectionType<TenantLookupCollection>()];
             o.Monitor.Enabled = true;
             o.ConnectionStringLoader = (_, _) => Task.FromResult<ConnectionString>($"mongodb://localhost:27017/{Prefix}{{part}}");
         });
