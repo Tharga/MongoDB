@@ -7,7 +7,9 @@ namespace Tharga.MongoDB.Tests;
 
 public class DriverCompatibilityTests
 {
+    // DriverHold: the driver-latest CI job builds with the newest 3.x driver on purpose and leaves this test out (#248).
     [Fact]
+    [Trait("Category", "DriverHold")]
     public void DriverStillConnectsToCosmosDbServer42()
     {
         //Arrange

@@ -121,6 +121,54 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
 
+  # The packages hold MongoDB.Driver at 3.9.0 for Cosmos DB server 4.2 (#158), but apps on server 4.4 or later may
+  # reference a newer driver directly. This job builds and tests against the newest 3.x driver as well (#248). It is
+  # not a required check and release doesn't wait for it: a driver release that breaks Tharga shows up here first,
+  # without blocking a merge.
+  driver-latest:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Restore with the newest 3.x driver
+        run: dotnet restore -p:MongoDriverVersion='3.*'
+
+      # An override that stopped working would quietly test 3.9.0 again, so check what restore resolved.
+      - name: Check the driver version
+        shell: bash
+        run: |
+          RESOLVED=$(jq -r '.libraries | keys[] | select(startswith("MongoDB.Driver/")) | sub("^MongoDB.Driver/"; "")' Tharga.MongoDB/obj/project.assets.json)
+          echo "Resolved MongoDB.Driver: $RESOLVED"
+          if [ -z "$RESOLVED" ] || [ "$(printf '%s\n' 3.10.0 $RESOLVED | sort -V | head -n1)" != "3.10.0" ]; then
+            echo "::error::Expected MongoDB.Driver 3.10.0 or later, got '$RESOLVED'"
+            exit 1
+          fi
+          echo "Built and tested with MongoDB.Driver **$RESOLVED**." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build
+        shell: bash
+        run: dotnet build -c Release --no-restore -p:MongoDriverVersion='3.*' 2>&1 | tee build.log
+
+      # Reported, not gated: a newer driver may mark APIs obsolete, which is notice, not failure.
+      - name: Count warnings
+        shell: bash
+        run: |
+          WARNING_COUNT=$(grep -c " warning " build.log || true)
+          echo "Build warnings: $WARNING_COUNT"
+          echo "Build warnings: $WARNING_COUNT." >> "$GITHUB_STEP_SUMMARY"
+
+      # DriverHold is the test that checks the 3.9.0 hold; with the newest driver it fails by design.
+      - name: Test
+        run: dotnet test -c Release --no-build -- --filter-not-trait "Category=Database" --filter-not-trait "Category=DriverHold"
+
   release:
     needs: [build, security]
     runs-on: ubuntu-latest
