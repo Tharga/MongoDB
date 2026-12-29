@@ -35,7 +35,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
     private bool _started;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, MonitorClientDto> _monitorClients = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, CollectionInfo> _remoteCollections = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Collections.Concurrent.ConcurrentDictionary<string, bool>> _collectionSources = new();
+    private readonly Internals.CollectionSources _collectionSources = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _sourceToConnectionId = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, RemoteQueueState> _remoteQueueStates = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<PoolMetricDto>> _remotePoolStates = new();
@@ -420,8 +420,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
                     break;
                 }
 
-                var sources = _collectionSources.GetOrAdd(info.Key, _ => new System.Collections.Concurrent.ConcurrentDictionary<string, bool>());
-                sources[localSource] = true;
+                _collectionSources.Add(info.Key, localSource);
                 yield return info;
             }
         }
@@ -1068,8 +1067,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
         client = WithStatus(client);
 
         var collectionKeys = _collectionSources
-            .Where(kvp => kvp.Value.ContainsKey(sourceName))
-            .Select(kvp => kvp.Key)
+            .KeysFor(sourceName)
             .OrderBy(k => k, StringComparer.Ordinal)
             .ToArray();
 
@@ -1128,14 +1126,8 @@ internal class DatabaseMonitor : IDatabaseMonitor
             _remoteQueueStates.TryRemove(sourceName, out _);
             _remotePoolStates.TryRemove(sourceName, out _);
 
-            foreach (var kvp in _collectionSources)
-            {
-                if (kvp.Value.TryRemove(sourceName, out _) && kvp.Value.IsEmpty)
-                {
-                    _collectionSources.TryRemove(kvp.Key, out _);
-                    _remoteCollections.TryRemove(kvp.Key, out _);
-                }
-            }
+            foreach (var key in _collectionSources.RemoveSource(sourceName))
+                _remoteCollections.TryRemove(key, out _);
         }
 
         MonitorClientsChanged?.Invoke(this, EventArgs.Empty);
@@ -1170,8 +1162,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
             $"{dto.DatabaseName}.{dto.CollectionName} [{dto.Registration}]");
 
         // Track source (by its effective, per-process identity)
-        var sources = _collectionSources.GetOrAdd(key, _ => new System.Collections.Concurrent.ConcurrentDictionary<string, bool>());
-        sources[effectiveSource] = true;
+        _collectionSources.Add(key, effectiveSource);
 
         // Map source to connection for action delegation
         if (!string.IsNullOrEmpty(connectionId) && !string.IsNullOrEmpty(effectiveSource))
@@ -1214,12 +1205,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
 
             // Drop only this agent's claim. The collection survives while another source still
             // reports it (or the server can reach it locally — its local source stays tagged).
-            if (_collectionSources.TryGetValue(key, out var sources) && !string.IsNullOrEmpty(sourceName))
-            {
-                sources.TryRemove(sourceName, out _);
-                if (!sources.IsEmpty) continue;
-                _collectionSources.TryRemove(key, out _);
-            }
+            if (!string.IsNullOrEmpty(sourceName) && !_collectionSources.Remove(key, sourceName)) continue;
 
             if (_remoteCollections.TryRemove(key, out var removed))
                 CollectionDroppedEvent?.Invoke(this, new CollectionDroppedEventArgs(removed.ToDatabaseContext(),
@@ -1227,20 +1213,11 @@ internal class DatabaseMonitor : IDatabaseMonitor
         }
     }
 
-    public IReadOnlyCollection<string> GetCollectionSources(string fingerprintKey)
-    {
-        if (_collectionSources.TryGetValue(fingerprintKey, out var sources))
-            return sources.Keys.ToArray();
-        return [];
-    }
+    public IReadOnlyCollection<string> GetCollectionSources(string fingerprintKey) => _collectionSources.Get(fingerprintKey);
 
     private void TagLocalSource(string fingerprintKey)
     {
-        var localSource = _mongoDbServiceFactory.SourceName;
-        if (string.IsNullOrEmpty(localSource)) return;
-
-        var sources = _collectionSources.GetOrAdd(fingerprintKey, _ => new System.Collections.Concurrent.ConcurrentDictionary<string, bool>());
-        sources[localSource] = true;
+        _collectionSources.Add(fingerprintKey, _mongoDbServiceFactory.SourceName);
     }
 
     /// <summary>
