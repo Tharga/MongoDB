@@ -1,7 +1,6 @@
 # Feature: bound the monitor's per-collection state for dynamic collections (GitHub #238)
 
-Branch: `feature/monitor-dynamic-state`, from `origin/master` (`1050eaf`). Version: a patch if the change is internal, a
-minor if it adds an option. Decided in step 2.
+Branch: `feature/monitor-dynamic-state`, from `origin/master` (`1050eaf`). Version: a patch (internal change).
 
 ## Goal
 
@@ -20,20 +19,27 @@ The stores, each keyed per collection:
 
 These entries are what the Collections tab lists, so dropping them can hide collections that still exist.
 
-## Steps
+## Measured (step 1)
 
-1. **Measure first**, with a temporary probe that is not committed (as #184 did): a real `AddMongoDB` host against the
-   local MongoDB, the monitor on, 1,000 parts of one dynamic collection type. Retained memory per part, per store,
-   after use and after the idle time, with and without the Collections tab's cache in use.
-2. **Choose with the numbers** (your decision). Options:
-   - **A. Keep and document** the cost in the README, with the numbers. Right if most of it is what the tab needs.
-   - **B. Slim an idle entry**: keep what the tab lists (names, configuration, registration) and drop the details
-     (statistics, index information, entity types); the tab's revalidation reads them back. Smaller entries, but the
-     count still grows.
-   - **C. Drop an idle entry** from memory. Bounded, but the tab's normal load no longer lists the collection until a
-     full scan finds it again (with `MongoDbCollectionCache`, it could be read back from `_monitor`).
-   - **D. Cap** the number of entries, oldest unused first. Bounded, but the limit is arbitrary.
-3. Then tests first, the change, verification and close-out, planned once the option is chosen.
+Per collection, freed store by store after the idle time: the sources list 1.1 KB (a `ConcurrentDictionary` per
+collection, its lock array sized to the core count), the collection cache 0.5 to 0.7 KB, the two call-count maps
+0.35 KB, the tab's cache 0.1 KB when in use; statistics and index details 0.1 KB. About 2.2 KB in all, none freed.
+
+## Chosen: E plus A (patch)
+
+- **E.** New internal `CollectionSources`: one `ConcurrentDictionary<string, string[]>`, each array copied on write.
+  `Add`, `Remove` (drops the key with its last source, through `TryRemove(KeyValuePair)` so a concurrent add is not
+  lost), `RemoveSource` (one agent, every key), `Get` (a copy), `KeysFor`, `Clear`. `DatabaseMonitor` uses it at
+  every call site; `GetCollectionSources` and what the Collections tab shows stay the same.
+- **A.** README "State kept per tenant" states the monitor's remaining cost per collection, measured again after E.
+
+## Acceptance criteria
+
+- Allocated bytes per new collection's source entry under 300 B (about 1 KB today).
+- Sources behave as before: one name per source, the last removal drops the collection, an agent's disconnect
+  removes its names everywhere, the client detail lists its collections.
+- Concurrent adds and removes lose no source.
+- Existing monitor tests pass; Release build 0 warnings.
 
 ## Out of scope
 
