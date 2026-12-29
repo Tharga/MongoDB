@@ -133,6 +133,51 @@ public class LockableRepositoryCollectionBase<TEntity, TKey> : RepositoryCollect
         return Disk.EstimatedCountAsync(cancellationToken);
     }
 
+    public override IAsyncEnumerable<TDerived> GetAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, Options<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return Disk.GetAsync(predicate, options, cancellationToken);
+    }
+
+    public override IAsyncEnumerable<TDerived> GetAsync<TDerived>(FilterDefinition<TDerived> filter, Options<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return Disk.GetAsync(filter, options, cancellationToken);
+    }
+
+    public override Task<Result<TDerived, TKey>> GetManyAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, Options<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return Disk.GetManyAsync(predicate, options, cancellationToken);
+    }
+
+    public override Task<Result<TDerived, TKey>> GetManyAsync<TDerived>(FilterDefinition<TDerived> filter, Options<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return Disk.GetManyAsync(filter, options, cancellationToken);
+    }
+
+    public override Task<TDerived> GetOneAsync<TDerived>(TKey id, CancellationToken cancellationToken = default)
+    {
+        return Disk.GetOneAsync<TDerived>(id, cancellationToken);
+    }
+
+    public override Task<TDerived> GetOneAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, OneOption<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return Disk.GetOneAsync(predicate, options, cancellationToken);
+    }
+
+    public override Task<TDerived> GetOneAsync<TDerived>(FilterDefinition<TDerived> filter, OneOption<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return Disk.GetOneAsync(filter, options, cancellationToken);
+    }
+
+    public override Task<long> CountAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, CancellationToken cancellationToken = default)
+    {
+        return Disk.CountAsync(predicate, cancellationToken);
+    }
+
+    public override Task<long> CountAsync<TDerived>(FilterDefinition<TDerived> filter, CancellationToken cancellationToken = default)
+    {
+        return Disk.CountAsync(filter, cancellationToken);
+    }
+
     public override Task<decimal> SumAsync(Expression<Func<TEntity, decimal>> field, Expression<Func<TEntity, bool>> predicate = null, CancellationToken cancellationToken = default)
     {
         return Disk.SumAsync(field, predicate, cancellationToken);
