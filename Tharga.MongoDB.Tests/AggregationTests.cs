@@ -88,7 +88,7 @@ public class AggregationTests : MongoDbTestBase
         await sut.AddAsync(new NumericEntity { Id = ObjectId.GenerateNewId(), Amount = 5m });
         await sut.AddAsync(new NumericEntity { Id = ObjectId.GenerateNewId(), Amount = 30m });
 
-        var result = await sut.MinAsync<decimal>(x => x.Amount);
+        var result = await sut.MinAsync(x => x.Amount);
 
         result.Should().Be(5m);
     }
@@ -102,7 +102,7 @@ public class AggregationTests : MongoDbTestBase
         await sut.AddAsync(new NumericEntity { Id = ObjectId.GenerateNewId(), Amount = 5m });
         await sut.AddAsync(new NumericEntity { Id = ObjectId.GenerateNewId(), Amount = 30m });
 
-        var result = await sut.MaxAsync<decimal>(x => x.Amount);
+        var result = await sut.MaxAsync(x => x.Amount);
 
         result.Should().Be(30m);
     }

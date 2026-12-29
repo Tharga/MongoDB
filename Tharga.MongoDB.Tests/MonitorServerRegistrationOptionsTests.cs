@@ -1,10 +1,8 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.DependencyInjection;
 using Tharga.Communication.MessageHandler;
 using Tharga.Communication.Server;
 using Tharga.MongoDB.Monitor.Server;

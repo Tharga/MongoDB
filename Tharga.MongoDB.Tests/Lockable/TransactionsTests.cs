@@ -3,7 +3,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using MongoDB.Bson;
-using MongoDB.Driver;
 using Tharga.MongoDB.Lockable;
 using Tharga.MongoDB.Tests.Lockable.Base;
 using Tharga.MongoDB.Tests.Support;

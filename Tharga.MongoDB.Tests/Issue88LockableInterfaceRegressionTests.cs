@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

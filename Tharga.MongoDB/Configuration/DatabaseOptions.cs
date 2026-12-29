@@ -184,7 +184,7 @@ public record DatabaseOptions
     /// in-process initiation state — they never throw, so the host always starts.
     /// Default <c>false</c> (lazy first-access assurance).
     /// </summary>
-    public bool AssureIndexAtStartup { get; set; } = false;
+    public bool AssureIndexAtStartup { get; set; }
 
     /// <summary>
     /// When non-null, registers a small background service that wakes on this cadence

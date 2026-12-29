@@ -12,7 +12,7 @@ public class CollectionInfoCacheTests
     {
         return new CollectionInfo
         {
-            ConfigurationName = (ConfigurationName)config,
+            ConfigurationName = config,
             DatabaseName = database,
             CollectionName = collection,
             Registration = Registration.Static,

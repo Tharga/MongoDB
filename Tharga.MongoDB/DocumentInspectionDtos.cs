@@ -19,7 +19,7 @@ public record DocumentListQuery
     public int Limit { get; init; } = 20;
 
     /// <summary>Documents to skip before returning results.</summary>
-    public int Skip { get; init; } = 0;
+    public int Skip { get; init; }
 
     /// <summary>Optional Mongo filter as a JSON string (e.g. <c>{"Status":"Active"}</c>). Empty/null = match all.</summary>
     public string FilterJson { get; init; }

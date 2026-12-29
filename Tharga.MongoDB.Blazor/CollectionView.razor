@@ -344,7 +344,7 @@ else
         _revalidator.EnqueueLowMany(_model.Skip(DefaultPageSize).Select(x => x.Key));
     }
 
-    private async Task RevalidateOneAsync(string key, System.Threading.CancellationToken ct)
+    private async Task RevalidateOneAsync(string key, CancellationToken ct)
     {
         if (_disposed) return;
 

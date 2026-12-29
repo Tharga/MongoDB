@@ -26,9 +26,9 @@ internal class SampleCommands : ContainerCommandBase
 
 internal class MonitorInfoCommand : AsyncActionCommandBase
 {
-    private readonly Tharga.MongoDB.IDatabaseMonitor _monitor;
+    private readonly IDatabaseMonitor _monitor;
 
-    public MonitorInfoCommand(Tharga.MongoDB.IDatabaseMonitor monitor)
+    public MonitorInfoCommand(IDatabaseMonitor monitor)
         : base("Monitor")
     {
         _monitor = monitor;
@@ -49,7 +49,7 @@ internal class MonitorInfoCommand : AsyncActionCommandBase
 
         OutputInformation("");
         OutputInformation("=== Calls ===");
-        var calls = _monitor.GetCalls(Tharga.MongoDB.CallType.Last).Take(5);
+        var calls = _monitor.GetCalls(CallType.Last).Take(5);
         foreach (var call in calls)
         {
             OutputInformation($"  {call.FunctionName} on {call.Fingerprint.CollectionName} — {call.Elapsed?.TotalMilliseconds:N2}ms");

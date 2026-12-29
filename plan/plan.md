@@ -6,8 +6,11 @@
 
 ## Steps
 
-- [~] 1. Inspection before: 398 warnings (178 shipping, 220 tests and samples). Mechanical groups, build, full suite.
-- [ ] 2. Judgement groups: shipping code, then tests and samples. Real bugs become GitHub issues.
+- [x] 1. Inspection before: 398 warnings (178 shipping, 220 tests and samples). Mechanical groups by script from the
+      report's offsets, each span's shape checked first: 67 using directives, 45 name qualifiers, 13 type arguments,
+      12 casts, 4 default initializers, in 88 files. Two left for the second pass (an overlapping span, an `as` cast).
+      Release build 0 warnings; full suite 2,370, 0 failed, 16 skipped.
+- [~] 2. Judgement groups: shipping code, then tests and samples. Real bugs become GitHub issues.
 - [ ] 3. `UnusedAutoPropertyAccessor.Global` lowered to a hint in `Tharga.MongoDB.sln.DotSettings`.
 - [ ] 4. Verify: inspection 0, Release build 0 warnings, full suite, CI set.
 - [ ] 5. Close-out.

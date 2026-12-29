@@ -186,7 +186,7 @@ public class MonitorServerPipelineTests
         // --- Not used in these tests ---
         public event EventHandler<CollectionInfoChangedEventArgs> CollectionInfoChangedEvent { add { } remove { } }
         public event EventHandler<CollectionDroppedEventArgs> CollectionDroppedEvent { add { } remove { } }
-        public System.Collections.Generic.IEnumerable<Configuration.ConfigurationName> GetConfigurations() => throw new NotImplementedException();
+        public System.Collections.Generic.IEnumerable<ConfigurationName> GetConfigurations() => throw new NotImplementedException();
         public Task<CollectionInfo> GetInstanceAsync(CollectionFingerprint fingerprint) => throw new NotImplementedException();
         public System.Collections.Generic.IAsyncEnumerable<CollectionInfo> GetInstancesAsync(bool fullDatabaseScan = false, string filter = null) => throw new NotImplementedException();
         public Task RefreshStatsAsync(CollectionFingerprint fingerprint) => throw new NotImplementedException();
@@ -204,7 +204,7 @@ public class MonitorServerPipelineTests
         public void ResetCalls() => throw new NotImplementedException();
         public Task ResetAsync() => throw new NotImplementedException();
         public System.Collections.Generic.IEnumerable<CallDto> GetCallDtos(CallType callType) => throw new NotImplementedException();
-        public Task<string> GetExplainAsync(Guid callKey, System.Threading.CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<string> GetExplainAsync(Guid callKey, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public System.Collections.Generic.IReadOnlyDictionary<string, int> GetCallCounts() => throw new NotImplementedException();
         public System.Collections.Generic.IEnumerable<CallSummaryDto> GetCallSummary() => throw new NotImplementedException();
         public System.Collections.Generic.IEnumerable<ErrorSummaryDto> GetErrorSummary() => throw new NotImplementedException();
@@ -231,7 +231,7 @@ public class MonitorServerPipelineTests
         public void IngestQueueMetric(string sourceName, int queueCount, int executingCount, double? waitTimeMs, string connectionId = null) { }
         public void IngestQueueMetric(string sourceName, System.Collections.Generic.IReadOnlyList<PoolMetricDto> pools, string connectionId = null) { }
         public System.Collections.Generic.IReadOnlyDictionary<string, ConnectionPoolStateDto> GetPerPoolQueueState() => new System.Collections.Generic.Dictionary<string, ConnectionPoolStateDto>();
-        public System.Collections.Generic.IReadOnlyList<InFlightCallInfo> GetInFlightCalls() => System.Array.Empty<InFlightCallInfo>();
-        public System.Collections.Generic.IReadOnlyList<ClusterConnectionSummary> GetClusterConnectionSummary() => System.Array.Empty<ClusterConnectionSummary>();
+        public System.Collections.Generic.IReadOnlyList<InFlightCallInfo> GetInFlightCalls() => Array.Empty<InFlightCallInfo>();
+        public System.Collections.Generic.IReadOnlyList<ClusterConnectionSummary> GetClusterConnectionSummary() => Array.Empty<ClusterConnectionSummary>();
     }
 }

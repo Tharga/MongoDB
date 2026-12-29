@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using AwesomeAssertions;
 using MongoDB.Bson.Serialization.Attributes;

@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using AwesomeAssertions;
 using Tharga.MongoDB.Configuration;
 using Tharga.MongoDB.Disk;

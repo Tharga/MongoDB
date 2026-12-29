@@ -103,7 +103,7 @@ public class AssureIndexBySchemaTests : MongoDbTestBase
             .ToArray();
 
         // New context for a clean BySchema run
-        var bySchemaContext = new DatabaseContext { DatabasePart = System.Guid.NewGuid().ToString(), ConfigurationName = "Default" };
+        var bySchemaContext = new DatabaseContext { DatabasePart = Guid.NewGuid().ToString(), ConfigurationName = "Default" };
         SetAssureIndexMode(AssureIndexMode.BySchema);
         var bySchemaSut = new LockableWithConsumerIndices(MongoDbServiceFactory, bySchemaContext);
         await bySchemaSut.AddAsync(new LockableTestEntity { Id = ObjectId.GenerateNewId(), Data = "x" });

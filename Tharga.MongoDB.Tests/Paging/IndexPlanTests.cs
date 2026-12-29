@@ -1,8 +1,6 @@
-using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using MongoDB.Bson;
-using MongoDB.Driver;
 using Tharga.MongoDB.Disk;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
@@ -39,7 +37,7 @@ public class IndexPlanTests : MongoDbTestBase
 
         // Build a representative keyset query: {Name: {$gt: "doc-050"}} sorted by {Name: 1, _id: 1}, limit 10.
         // This is exactly the shape GetPageAsync(After(...), sortBy: e => e.Name) renders.
-        var explainJson = await _sut.ExecuteAsync<string>(async (collection, ct) =>
+        var explainJson = await _sut.ExecuteAsync(async (collection, ct) =>
         {
             var command = new BsonDocument
             {

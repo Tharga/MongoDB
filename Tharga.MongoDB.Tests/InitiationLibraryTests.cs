@@ -1,7 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Tharga.MongoDB;
 using Tharga.MongoDB.Internals;
 using Xunit;
 

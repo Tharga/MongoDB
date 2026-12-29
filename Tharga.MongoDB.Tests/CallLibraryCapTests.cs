@@ -26,7 +26,7 @@ public class CallLibraryCapTests
     {
         return new CollectionFingerprint
         {
-            ConfigurationName = (ConfigurationName)"A",
+            ConfigurationName = "A",
             DatabaseName = "Db",
             CollectionName = "Coll",
         };

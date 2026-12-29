@@ -18,7 +18,7 @@ public class CallLibraryTests
     {
         return new CollectionFingerprint
         {
-            ConfigurationName = (ConfigurationName)config,
+            ConfigurationName = config,
             DatabaseName = database,
             CollectionName = collection,
         };

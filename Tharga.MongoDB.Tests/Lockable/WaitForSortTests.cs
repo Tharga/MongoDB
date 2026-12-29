@@ -147,7 +147,7 @@ public class WaitForSortTests : LockableTestBase
         withEmptyOptions.Entity.Count.Should().Be(5);
         await withEmptyOptions.AbandonAsync();
 
-        await using var withNullOptions = await _sut.WaitForUpdateAsync((PickOptions<LockableTestEntity>)null, waitTimeout: TimeSpan.FromSeconds(2));
+        await using var withNullOptions = await _sut.WaitForUpdateAsync(null, waitTimeout: TimeSpan.FromSeconds(2));
         withNullOptions.Entity.Count.Should().Be(5);
     }
 

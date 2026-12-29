@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using Moq;
 using Tharga.Mcp;
-using Tharga.MongoDB.Configuration;
 using Tharga.MongoDB.Mcp;
 using Xunit;
 

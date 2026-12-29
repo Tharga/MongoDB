@@ -117,17 +117,17 @@ public abstract class RepositoryCollectionBase<TEntity, TKey> : RepositoryCollec
 
     public abstract Task<long> GetSizeAsync(CancellationToken cancellationToken = default);
 
-    public abstract Task<Tharga.MongoDB.Paging.CursorPage<TEntity>> GetPageAsync(
+    public abstract Task<Paging.CursorPage<TEntity>> GetPageAsync(
         int pageSize,
-        Tharga.MongoDB.Paging.PagePosition position,
+        Paging.PagePosition position,
         Expression<Func<TEntity, bool>> predicate = null,
         Expression<Func<TEntity, object>> sortBy = null,
         bool ascending = true,
         CancellationToken cancellationToken = default);
 
-    public abstract Task<Tharga.MongoDB.Paging.CursorPage<T>> GetPageProjectionAsync<T>(
+    public abstract Task<Paging.CursorPage<T>> GetPageProjectionAsync<T>(
         int pageSize,
-        Tharga.MongoDB.Paging.PagePosition position,
+        Paging.PagePosition position,
         Expression<Func<TEntity, T>> projection,
         Expression<Func<TEntity, bool>> predicate = null,
         Expression<Func<TEntity, object>> sortBy = null,

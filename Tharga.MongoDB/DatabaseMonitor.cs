@@ -35,7 +35,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
     private bool _started;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, MonitorClientDto> _monitorClients = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, CollectionInfo> _remoteCollections = new();
-    private readonly Internals.CollectionSources _collectionSources = new();
+    private readonly CollectionSources _collectionSources = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _sourceToConnectionId = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, RemoteQueueState> _remoteQueueStates = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<PoolMetricDto>> _remotePoolStates = new();
@@ -1003,11 +1003,11 @@ internal class DatabaseMonitor : IDatabaseMonitor
     }
 
     public bool CommandMonitoringEnabled =>
-        (_serviceProvider.GetService(typeof(Internals.ICommandMonitorService)) as Internals.ICommandMonitorService)?.Enabled ?? false;
+        (_serviceProvider.GetService(typeof(ICommandMonitorService)) as ICommandMonitorService)?.Enabled ?? false;
 
     public void SetCommandMonitoring(bool enabled)
     {
-        if (_serviceProvider.GetService(typeof(Internals.ICommandMonitorService)) is Internals.ICommandMonitorService svc)
+        if (_serviceProvider.GetService(typeof(ICommandMonitorService)) is ICommandMonitorService svc)
             svc.Enabled = enabled;
     }
 
@@ -1044,7 +1044,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
     {
         if (!_started) throw new InvalidOperationException($"{nameof(DatabaseMonitor)} has not been started. Call {nameof(MongoDbRegistrationExtensions.UseMongoDB)} on application start.");
 
-        var initiationLibrary = _serviceProvider.GetService(typeof(Internals.IInitiationLibrary)) as Internals.IInitiationLibrary;
+        var initiationLibrary = _serviceProvider.GetService(typeof(IInitiationLibrary)) as IInitiationLibrary;
         if (initiationLibrary == null) return [];
 
         var failures = initiationLibrary.GetCollectionsWithFailures();
@@ -1275,9 +1275,9 @@ internal class DatabaseMonitor : IDatabaseMonitor
         CollectionInfoChangedEvent?.Invoke(this, new CollectionInfoChangedEventArgs(info));
     }
 
-    private Internals.ICommunicationLog _communicationLog;
-    private Internals.ICommunicationLog CommunicationLog =>
-        _communicationLog ??= _serviceProvider.GetService(typeof(Internals.ICommunicationLog)) as Internals.ICommunicationLog;
+    private ICommunicationLog _communicationLog;
+    private ICommunicationLog CommunicationLog =>
+        _communicationLog ??= _serviceProvider.GetService(typeof(ICommunicationLog)) as ICommunicationLog;
 
     private void LogComm(string sourceName, CommunicationDirection direction, string messageType, string summary)
     {

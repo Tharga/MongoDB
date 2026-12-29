@@ -118,7 +118,7 @@ public class ExecuteManyAsyncTest : GenericRepositoryCollectionBaseTestBase
 
 [Collection("Sequential")]
 [CollectionDefinition("Sequential", DisableParallelization = true)]
-public class LockableExecuteManyAsyncTest : Tharga.MongoDB.Tests.Lockable.Base.LockableTestBase
+public class LockableExecuteManyAsyncTest : Lockable.Base.LockableTestBase
 {
     [Fact]
     [Trait("Category", "Database")]

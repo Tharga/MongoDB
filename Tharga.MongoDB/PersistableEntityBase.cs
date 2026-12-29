@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using MongoDB.Bson.Serialization.Attributes;
 using Tharga.MongoDB.Internals;
 

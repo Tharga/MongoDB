@@ -38,7 +38,7 @@ public interface IDatabaseMonitor
     /// <param name="progress">Optional progress reporter — fires once per collection.</param>
     /// <param name="cancellationToken">Cancels the iteration between collections.</param>
     Task<IndexAssureSummary> RestoreAllIndicesAsync(
-        System.Func<CollectionInfo, bool> filter = null,
+        Func<CollectionInfo, bool> filter = null,
         IProgress<IndexAssureProgress> progress = null,
         CancellationToken cancellationToken = default);
 

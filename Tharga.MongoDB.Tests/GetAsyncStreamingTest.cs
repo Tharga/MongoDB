@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using MongoDB.Bson;
 using MongoDB.Driver;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;

@@ -148,7 +148,7 @@ public class ConnectionSummaryTests
 
         // Resolver: Atlas clusters get 3000, everything else falls through (null) to the global fallback.
         var monitor = CreateMonitor("Local/App", queueMonitor.Object, connectionMonitor, clusterConnectionLimit: null,
-            resolver: (_, ctx) => ctx.IsAtlas ? 3000 : (int?)null);
+            resolver: (_, ctx) => ctx.IsAtlas ? 3000 : null);
 
         var summary = monitor.GetClusterConnectionSummary();
 

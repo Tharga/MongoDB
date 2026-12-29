@@ -1,4 +1,3 @@
-using System;
 
 namespace Tharga.MongoDB.Blazor;
 

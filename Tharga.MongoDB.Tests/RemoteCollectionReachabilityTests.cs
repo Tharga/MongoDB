@@ -36,7 +36,7 @@ public class RemoteCollectionReachabilityTests
         _dispatcherMock = new Mock<IRemoteActionDispatcher>();
 
         var serviceCollection = new ServiceCollection();
-        serviceCollection.AddSingleton<IRemoteActionDispatcher>(_dispatcherMock.Object);
+        serviceCollection.AddSingleton(_dispatcherMock.Object);
         var serviceProvider = serviceCollection.BuildServiceProvider();
 
         var repositoryConfigMock = new Mock<IRepositoryConfiguration>();

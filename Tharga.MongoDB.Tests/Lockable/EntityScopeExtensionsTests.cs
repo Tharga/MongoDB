@@ -188,7 +188,7 @@ public class EntityScopeExtensionsTests : LockableTestBase
         //Act — legacy Action<Exception> overload
         await scope.ExecuteAsync(
             _ => throw new InvalidOperationException("Oups"),
-            (Action<Exception>)(e => captured = e));
+            (e => captured = e));
 
         //Assert — exception flows to the legacy handler unchanged
         captured.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be("Oups");
