@@ -239,6 +239,21 @@ public class RemoteCollectionReachabilityTests
     }
 
     [Fact]
+    public void IngestCollectionDropped_DoesNotDropTheCollection_WhenAnotherSourceStillReportsIt()
+    {
+        var collection = RemoteCollection();
+        IngestWithAgent(collection, "Agent-1/Svc", "conn-1");
+        IngestWithAgent(collection, "Agent-2/Svc", "conn-2");
+
+        CollectionDroppedEventArgs dropped = null;
+        _monitor.CollectionDroppedEvent += (_, e) => dropped = e;
+
+        _monitor.IngestCollectionDropped("Agent-1/Svc", collection.ConfigurationName.Value, collection.DatabaseName, collection.CollectionName);
+
+        dropped.Should().BeNull("Agent-2 still reports the collection, so it stays listed");
+    }
+
+    [Fact]
     public void IngestCollectionDropped_Ignored_WhenDatabaseNameMissing()
     {
         var collection = RemoteCollection();
