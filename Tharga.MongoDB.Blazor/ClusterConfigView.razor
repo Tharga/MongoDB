@@ -79,8 +79,8 @@
                 Alias = cfg?.Alias,
                 Tier = cfg?.Tier,
                 Limit = cfg?.Limit,
-                WarnPct = cfg?.WarnThreshold is { } w ? Math.Round(w * 100) : (double?)null,
-                DangerPct = cfg?.DangerThreshold is { } d ? Math.Round(d * 100) : (double?)null,
+                WarnPct = cfg?.WarnThreshold is { } w ? Math.Round(w * 100) : null,
+                DangerPct = cfg?.DangerThreshold is { } d ? Math.Round(d * 100) : null,
             });
         }
     }

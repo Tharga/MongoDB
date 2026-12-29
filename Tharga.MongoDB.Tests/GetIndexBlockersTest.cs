@@ -30,7 +30,7 @@ public class GetIndexBlockersTest : MongoDbTestBase
         await mongoCollection.InsertOneAsync(new TestEntity { Id = ObjectId.GenerateNewId(), Value = value });
 
         // Act
-        var blockers = await sut.GetIndexBlockers(mongoCollection, nameof(TestEntity.Value));
+        var blockers = (await sut.GetIndexBlockers(mongoCollection, nameof(TestEntity.Value))).ToArray();
 
         // Assert
         blockers.Should().HaveCount(1);
@@ -58,7 +58,7 @@ public class GetIndexBlockersTest : MongoDbTestBase
         await mongoCollection.InsertOneAsync(new TestEntity { Id = ObjectId.GenerateNewId(), Value = value });
 
         // The MongoDB-generated index name for Ascending("Value") is "Value_1"
-        var blockers = await sut.GetIndexBlockers(mongoCollection, "Value_1");
+        var blockers = (await sut.GetIndexBlockers(mongoCollection, "Value_1")).ToArray();
 
         // Assert
         blockers.Should().HaveCount(1);
@@ -76,7 +76,7 @@ public class GetIndexBlockersTest : MongoDbTestBase
         var fetchResult = await sut.FetchCollectionAsync();
         var mongoCollection = fetchResult.Value;
 
-        var blockers = await sut.GetIndexBlockers(mongoCollection, nameof(TestEntity.Value));
+        var blockers = (await sut.GetIndexBlockers(mongoCollection, nameof(TestEntity.Value))).ToArray();
 
         blockers.Should().BeEmpty();
     }

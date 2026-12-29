@@ -1,7 +1,5 @@
-using System;
-using System.IO;
+using System.Globalization;
 using System.Text;
-using Microsoft.Extensions.Logging;
 
 namespace Tharga.TemplateBlazor.Web;
 
@@ -55,7 +53,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
             if (!IsEnabled(logLevel)) return;
 
             var sb = new StringBuilder()
-                .Append(DateTime.Now.ToString("HH:mm:ss.fff"))
+                .Append(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture))
                 .Append(" [").Append(logLevel).Append("] ")
                 .Append(_category).Append(": ")
                 .Append(formatter(state, exception))

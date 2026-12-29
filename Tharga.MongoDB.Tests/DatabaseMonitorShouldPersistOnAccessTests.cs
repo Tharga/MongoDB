@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using Tharga.MongoDB.Internals;
 using Xunit;
 
 namespace Tharga.MongoDB.Tests;

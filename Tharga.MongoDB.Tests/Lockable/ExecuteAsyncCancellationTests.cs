@@ -2,13 +2,13 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using MongoDB.Bson;
 using MongoDB.Driver;
 using Tharga.MongoDB.Disk;
 using Tharga.MongoDB.Tests.Lockable.Base;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
+// ReSharper disable AccessToDisposedClosure -- the lambdas run and finish inside the using scope
 namespace Tharga.MongoDB.Tests.Lockable;
 
 /// <summary>
@@ -40,7 +40,7 @@ public class ExecuteAsyncCancellationTests : LockableTestBase
         using var cancellation = new CancellationTokenSource();
         var received = CancellationToken.None;
 
-        await sut.ExecuteAsync((col, ct) =>
+        await sut.ExecuteAsync((_, ct) =>
         {
             received = ct;
             return Task.FromResult(true);

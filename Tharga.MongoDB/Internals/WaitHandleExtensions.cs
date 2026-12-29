@@ -16,6 +16,7 @@ internal static class WaitHandleExtensions
         if (cancellationToken.IsCancellationRequested) return Task.FromResult(false);
 
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // ReSharper disable once PossibleNullReferenceException -- the state is the completion passed on the same call
         var registration = ThreadPool.RegisterWaitForSingleObject(handle, static (state, timedOut) => ((TaskCompletionSource<bool>)state).TrySetResult(!timedOut), completion, timeout, executeOnlyOnce: true);
         var cancellation = cancellationToken.Register(static state => ((TaskCompletionSource<bool>)state).TrySetResult(false), completion);
 

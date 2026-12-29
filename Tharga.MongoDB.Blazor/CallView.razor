@@ -2,7 +2,6 @@
 @using Tharga.Blazor
 @using Tharga.Blazor.Framework.Buttons
 @using Tharga.MongoDB.Configuration
-@using Tharga.MongoDB.Disk
 @implements IAsyncDisposable
 @inject IDatabaseMonitor DatabaseMonitor;
 @inject IOptions<DatabaseOptions> DatabaseOptions
@@ -213,6 +212,7 @@ else
 
     void OnCellRender(DataGridCellRenderEventArgs<CallInfo> args)
     {
+        // ReSharper disable once PossibleNullReferenceException -- the grid raises CellRender only for a data cell, with Column and Data set
         var cssClass = args.Column.CssClass;
         if (string.IsNullOrEmpty(cssClass) || !cssClass.StartsWith("final")) return;
 

@@ -375,9 +375,11 @@ internal class MongoDbService : IMongoDbServiceInternal
     // ReSharper disable once ClassNeverInstantiated.Local
     private record SizeResult
     {
+        // ReSharper disable once UnusedAutoPropertyAccessor.Local -- set by the BSON serializer
         [BsonElement("size")]
         public long Size { get; init; }
 
+        // ReSharper disable once UnusedAutoPropertyAccessor.Local -- set by the BSON serializer
         [BsonElement("count")]
         public long Count { get; init; }
     }

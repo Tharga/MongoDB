@@ -17,6 +17,7 @@ namespace Tharga.MongoDB.Tests;
 
 public class Issue185SchemaDriftTests
 {
+    // ReSharper disable once UnusedTypeParameter -- an unrelated generic interface is what the test needs
     private interface IUnrelatedGeneric<T>;
 
     private abstract class CollectionWithUnrelatedInterface : Disk.DiskRepositoryCollectionBase<TestEntity, ObjectId>, IUnrelatedGeneric<string>

@@ -9,6 +9,7 @@ using Tharga.MongoDB.Disk;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
+// ReSharper disable AccessToDisposedClosure -- the lambdas run and finish inside the using scope
 namespace Tharga.MongoDB.Tests;
 
 [Collection("Sequential")]

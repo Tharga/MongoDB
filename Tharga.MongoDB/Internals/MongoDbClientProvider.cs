@@ -123,7 +123,7 @@ internal class MongoDbClientProvider : IMongoDbClientProvider
         // MaxConnectionPoolSize is part of the key so two configurations pointing at the same cluster
         // with different pool sizes get their own MongoClient (and their own ExecuteLimiter pool, which
         // shares this key) instead of silently sharing whichever client was created first.
-        var servers = string.Join(",", url.Servers.Select(s => s.ToString()).OrderBy(x => x));
+        var servers = string.Join(",", url.Servers.Select(s => s.ToString()).OrderBy(x => x, StringComparer.Ordinal));
         return $"{servers}|pool={url.MaxConnectionPoolSize}";
     }
 

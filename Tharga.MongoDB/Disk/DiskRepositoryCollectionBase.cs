@@ -25,10 +25,12 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
 {
     private const int AutoFetchTargetBytes = 4 * 1024 * 1024;
     private const int AutoFetchMinimum = 100;
+    // ReSharper disable once StaticMemberInGenericType -- one cache per entity type is intended; it is keyed by collection
     private static readonly ConcurrentDictionary<string, int> _autoFetchSizeCache = new();
     private readonly IExecuteLimiter _databaseExecutor;
     private readonly ICollectionPool _collectionPool;
     private readonly IInitiationLibrary _initiationLibrary;
+    // ReSharper disable once StaticMemberInGenericType -- one lock map per entity type is intended; it is keyed by collection
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> _fetchLocks = new();
     private int? _autoFetchSize;
 
@@ -200,7 +202,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                         try { return filter.Render(new RenderArgs<TEntity>(serializer, registry)).ToJson(); }
                         catch { return null; }
                     };
-                    explainProvider = async ct =>
+                    explainProvider = async explainCancellationToken =>
                     {
                         try
                         {
@@ -214,7 +216,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                                 },
                                 { "verbosity", "executionStats" }
                             };
-                            var explanation = await collection.Database.RunCommandAsync<BsonDocument>(command, cancellationToken: ct);
+                            var explanation = await collection.Database.RunCommandAsync<BsonDocument>(command, cancellationToken: explainCancellationToken);
                             return explanation.ToJson(new JsonWriterSettings { Indent = true });
                         }
                         catch { return null; }
@@ -280,6 +282,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         }
     }
 
+    // ReSharper disable once StaticMemberInGenericType -- the same constant text for every entity type
     private static readonly string MeasureDetails = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
     {
         { "Monitor", "MongoDB" },
@@ -416,7 +419,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         };
         if (options.Projection != null) findOptions.Projection = options.Projection;
 
-        await foreach (var item in StreamCursorAsync<TEntity>(
+        await foreach (var item in StreamCursorAsync(
             nameof(GetAsync),
             (c, ct) => c.FindAsync(effectiveFilter, findOptions, ct),
             (c, item) => CleanEntityAsync(c, item),
@@ -460,7 +463,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
             BatchSize = options.FetchSize ?? FetchSize
         };
 
-        await foreach (var item in StreamCursorAsync<T>(
+        await foreach (var item in StreamCursorAsync(
             nameof(GetProjectionAsync),
             (c, ct) => c.FindAsync(effectiveFilter, findOptions, ct),
             null,
@@ -662,7 +665,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         {
             var fieldName = GetFieldName(field, collection);
             var pipeline = BuildAggregationPipeline(filter, new BsonDocument("$sum", "$" + fieldName));
-            var result = await collection.Aggregate<BsonDocument>(pipeline, cancellationToken: ct).FirstOrDefaultAsync(ct);
+            var result = await collection.Aggregate(pipeline, cancellationToken: ct).FirstOrDefaultAsync(ct);
             var value = result?["result"].ToDecimal() ?? 0m;
             return (value, 1);
         }, Operation.Read, cancellationToken, filter);
@@ -675,7 +678,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         {
             var fieldName = GetFieldName(field, collection);
             var pipeline = BuildAggregationPipeline(filter, new BsonDocument("$avg", "$" + fieldName));
-            var result = await collection.Aggregate<BsonDocument>(pipeline, cancellationToken: ct).FirstOrDefaultAsync(ct);
+            var result = await collection.Aggregate(pipeline, cancellationToken: ct).FirstOrDefaultAsync(ct);
             var value = result?["result"].ToDecimal() ?? 0m;
             return (value, 1);
         }, Operation.Read, cancellationToken, filter);
@@ -688,7 +691,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         {
             var fieldName = GetFieldName(field, collection);
             var pipeline = BuildAggregationPipeline(filter, new BsonDocument("$min", "$" + fieldName));
-            var result = await collection.Aggregate<BsonDocument>(pipeline, cancellationToken: ct).FirstOrDefaultAsync(ct);
+            var result = await collection.Aggregate(pipeline, cancellationToken: ct).FirstOrDefaultAsync(ct);
             var value = result != null ? BsonSerializer.Deserialize<TField>(result["result"].ToJson()) : default;
             return (value, 1);
         }, Operation.Read, cancellationToken, filter);
@@ -701,7 +704,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         {
             var fieldName = GetFieldName(field, collection);
             var pipeline = BuildAggregationPipeline(filter, new BsonDocument("$max", "$" + fieldName));
-            var result = await collection.Aggregate<BsonDocument>(pipeline, cancellationToken: ct).FirstOrDefaultAsync(ct);
+            var result = await collection.Aggregate(pipeline, cancellationToken: ct).FirstOrDefaultAsync(ct);
             var value = result != null ? BsonSerializer.Deserialize<TField>(result["result"].ToJson()) : default;
             return (value, 1);
         }, Operation.Read, cancellationToken, filter);
@@ -1209,7 +1212,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
     public override IAsyncEnumerable<T> ExecuteManyAsync<T>(Func<IMongoCollection<TEntity>, CancellationToken, Task<IAsyncCursor<T>>> queryFactory, CancellationToken cancellationToken = default)
     {
         var pending = BeginInvocationInterception(nameof(ExecuteManyAsync), Operation.Read, cancellationToken);
-        var stream = StreamCursorAsync<T>(nameof(ExecuteManyAsync), queryFactory, null, null, cancellationToken);
+        var stream = StreamCursorAsync(nameof(ExecuteManyAsync), queryFactory, null, null, cancellationToken);
         return pending == null ? stream : PrefixAwaitAsync(pending.Value, stream);
     }
 
@@ -1241,7 +1244,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         steps?.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = nameof(FireCallStartEvent) });
 
         IAsyncCursor<T> cursor = null;
-        IMongoCollection<TEntity> collection = null;
+        IMongoCollection<TEntity> collection;
         try
         {
             try

@@ -72,6 +72,7 @@ internal sealed class AtlasTokenService : IAtlasTokenService
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalse -- harmless defensiveness
             var likelyExpired = body != null && body.Contains("expire", StringComparison.OrdinalIgnoreCase);
             _logger?.LogError("Atlas service account token request failed with {statusCode}. LikelyExpired={likelyExpired}.", (int)response.StatusCode, likelyExpired);
             throw new AtlasServiceAccountAuthException(response.StatusCode, likelyExpired);

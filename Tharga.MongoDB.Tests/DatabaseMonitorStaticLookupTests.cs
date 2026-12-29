@@ -1,14 +1,13 @@
 using System;
 using AwesomeAssertions;
 using Xunit;
-using Tharga.MongoDB;
 
 namespace Tharga.MongoDB.Tests;
 
 /// <summary>
 /// Pins the dedup behaviour added to `DatabaseMonitor.BuildStaticLookup` after Florida's
 /// 2026-05-30 `Requests.md` entry. The crashing line was a plain `.ToDictionary(...)`
-/// that threw when two `IDiskRepositoryCollection<,>` classes legitimately overlaid the
+/// that threw when two `IDiskRepositoryCollection&lt;,&gt;` classes legitimately overlaid the
 /// same physical Mongo collection as a read-projection pattern.
 /// </summary>
 public class DatabaseMonitorStaticLookupTests

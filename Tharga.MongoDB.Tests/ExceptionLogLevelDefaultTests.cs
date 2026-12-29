@@ -6,7 +6,6 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using Moq;
 using Tharga.MongoDB.Atlas;
-using Tharga.MongoDB.Configuration;
 using Tharga.MongoDB.Disk;
 using Tharga.MongoDB.Internals;
 using Tharga.MongoDB.Tests.Support;

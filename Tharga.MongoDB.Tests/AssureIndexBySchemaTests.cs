@@ -99,11 +99,11 @@ public class AssureIndexBySchemaTests : MongoDbTestBase
         var byNameNames = (await byNameFetch.Value.Indexes.ListAsync()).ToList()
             .Select(x => x.GetValue("name").AsString)
             .Where(x => !x.StartsWith("_id_"))
-            .OrderBy(x => x)
+            .OrderBy(x => x, StringComparer.Ordinal)
             .ToArray();
 
         // New context for a clean BySchema run
-        var bySchemaContext = new DatabaseContext { DatabasePart = System.Guid.NewGuid().ToString(), ConfigurationName = "Default" };
+        var bySchemaContext = new DatabaseContext { DatabasePart = Guid.NewGuid().ToString(), ConfigurationName = "Default" };
         SetAssureIndexMode(AssureIndexMode.BySchema);
         var bySchemaSut = new LockableWithConsumerIndices(MongoDbServiceFactory, bySchemaContext);
         await bySchemaSut.AddAsync(new LockableTestEntity { Id = ObjectId.GenerateNewId(), Data = "x" });
@@ -111,7 +111,7 @@ public class AssureIndexBySchemaTests : MongoDbTestBase
         var bySchemaNames = (await bySchemaFetch.Value.Indexes.ListAsync()).ToList()
             .Select(x => x.GetValue("name").AsString)
             .Where(x => !x.StartsWith("_id_"))
-            .OrderBy(x => x)
+            .OrderBy(x => x, StringComparer.Ordinal)
             .ToArray();
 
         bySchemaNames.Should().BeEquivalentTo(byNameNames);

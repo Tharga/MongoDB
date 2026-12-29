@@ -191,7 +191,7 @@ internal class MongoDbCollectionCache : ICollectionCache
 
     internal static string MonitorKey(string databaseName, string collectionName) => $"{databaseName}/{collectionName}";
 
-    internal static BsonValue ToBson(string value) => value != null ? (BsonValue)value : BsonNull.Value;
+    internal static BsonValue ToBson(string value) => value != null ? value : BsonNull.Value;
 
     internal static string BsonStr(BsonValue value) => value == null || value.IsBsonNull ? null : value.AsString;
 
@@ -238,8 +238,8 @@ internal class MongoDbCollectionCache : ICollectionCache
             { "DocumentCount", info.Stats?.DocumentCount ?? 0L },
             { "Size", info.Stats?.Size ?? 0L },
             { "CurrentIndexes", IndexesToBson(info.Index?.Current) },
-            { "StatsUpdatedAt", info.Stats?.UpdatedAt.HasValue == true ? (BsonValue)info.Stats.UpdatedAt.Value : BsonNull.Value },
-            { "IndexUpdatedAt", info.Index?.UpdatedAt.HasValue == true ? (BsonValue)info.Index.UpdatedAt.Value : BsonNull.Value },
+            { "StatsUpdatedAt", info.Stats?.UpdatedAt.HasValue == true ? info.Stats.UpdatedAt.Value : BsonNull.Value },
+            { "IndexUpdatedAt", info.Index?.UpdatedAt.HasValue == true ? info.Index.UpdatedAt.Value : BsonNull.Value },
         };
     }
 

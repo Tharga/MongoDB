@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using ConsoleSample.SampleRepo;
@@ -26,9 +27,9 @@ internal class SampleCommands : ContainerCommandBase
 
 internal class MonitorInfoCommand : AsyncActionCommandBase
 {
-    private readonly Tharga.MongoDB.IDatabaseMonitor _monitor;
+    private readonly IDatabaseMonitor _monitor;
 
-    public MonitorInfoCommand(Tharga.MongoDB.IDatabaseMonitor monitor)
+    public MonitorInfoCommand(IDatabaseMonitor monitor)
         : base("Monitor")
     {
         _monitor = monitor;
@@ -49,7 +50,7 @@ internal class MonitorInfoCommand : AsyncActionCommandBase
 
         OutputInformation("");
         OutputInformation("=== Calls ===");
-        var calls = _monitor.GetCalls(Tharga.MongoDB.CallType.Last).Take(5);
+        var calls = _monitor.GetCalls(CallType.Last).Take(5);
         foreach (var call in calls)
         {
             OutputInformation($"  {call.FunctionName} on {call.Fingerprint.CollectionName} — {call.Elapsed?.TotalMilliseconds:N2}ms");
@@ -162,7 +163,7 @@ internal class ListCommand : AsyncActionCommandBase
     {
         var response = await _sampleRepository.GetAsync().ToArrayAsync();
         var title = new[] { "Id", "Created" };
-        var data = response.Select(x => new[] { $"{x.Id}", x.Id.CreationTime.ToString("yyyy-MM-dd HH:mm:ss") });
+        var data = response.Select(x => new[] { $"{x.Id}", x.Id.CreationTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) });
         OutputTable(title, data);
     }
 }

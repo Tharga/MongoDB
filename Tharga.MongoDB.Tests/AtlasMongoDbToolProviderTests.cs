@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -14,6 +13,7 @@ using Tharga.MongoDB.Mcp;
 using Tharga.MongoDB.Mcp.Atlas;
 using Xunit;
 
+// ReSharper disable PossibleNullReferenceException -- the requests the client sends always carry a URI
 namespace Tharga.MongoDB.Tests;
 
 public class AtlasMongoDbToolProviderTests

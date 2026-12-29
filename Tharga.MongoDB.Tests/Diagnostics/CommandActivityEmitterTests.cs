@@ -39,6 +39,7 @@ public class CommandActivityEmitterTests : IDisposable
         _listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == MongoDbDiagnostics.ActivitySourceName,
+            // ReSharper disable once RedundantLambdaParameterType -- a ref parameter keeps its type here
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity => _captured.Add(activity)
         };
@@ -156,10 +157,10 @@ public class CommandActivityEmitterTests : IDisposable
         Listen();
         var sut = new CommandActivityEmitter();
 
-        sut.OnCommandStarted(Started("find", null, 1));
+        sut.OnCommandStarted(Started());
         sut.OnCommandStarted(Started("insert", new BsonDocument("insert", "audit"), 2));
         sut.OnCommandSucceeded(Succeeded("insert", 2));
-        sut.OnCommandSucceeded(Succeeded("find", 1));
+        sut.OnCommandSucceeded(Succeeded());
 
         _captured.Select(x => x.DisplayName).Should().BeEquivalentTo($"insert {DatabaseName}.audit", $"find {DatabaseName}.{CollectionName}");
     }

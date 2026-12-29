@@ -218,6 +218,7 @@ public class ReadyCallbackStartupTests : IDisposable
         {
         }
 
+        // ReSharper disable once MemberHidesStaticFromOuterClass -- returns the outer constant on purpose
         public override string CollectionName => ReadyCallbackStartupTests.CollectionName;
         public override CreateStrategy CreateCollectionStrategy => CreateStrategy.CreateOnAdd;
 

@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using System.Linq;
 using System.Threading.Tasks;
-using Tharga.MongoDB.Configuration;
 using Xunit;
 
 namespace Tharga.MongoDB.Tests;
@@ -12,7 +11,7 @@ public class CollectionInfoCacheTests
     {
         return new CollectionInfo
         {
-            ConfigurationName = (ConfigurationName)config,
+            ConfigurationName = config,
             DatabaseName = database,
             CollectionName = collection,
             Registration = Registration.Static,

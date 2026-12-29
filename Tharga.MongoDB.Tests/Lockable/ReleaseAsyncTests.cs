@@ -30,7 +30,7 @@ public class ReleaseAsyncTests : LockableTestBase
         await sut.AddAsync(lockedEntity);
 
         //Act
-        var result = await sut.ReleaseOneAsync(lockedEntity.Id, mode);
+        await sut.ReleaseOneAsync(lockedEntity.Id, mode);
 
         //Assert
         (await sut.CountAsync(x => true)).Should().Be(1);
@@ -53,7 +53,7 @@ public class ReleaseAsyncTests : LockableTestBase
         await sut.AddAsync(lockedEntity);
 
         //Act
-        var result = await sut.ReleaseOneAsync(lockedEntity.Id, mode);
+        await sut.ReleaseOneAsync(lockedEntity.Id, mode);
 
         //Assert
         (await sut.CountAsync(x => true)).Should().Be(1);
@@ -77,7 +77,7 @@ public class ReleaseAsyncTests : LockableTestBase
         await Task.Delay(500);
 
         //Act
-        var result = await sut.ReleaseOneAsync(lockedEntity.Id, mode);
+        await sut.ReleaseOneAsync(lockedEntity.Id, mode);
 
         //Assert
         //result.Should().Be(mode != ReleaseMode.ExceptionOnly);

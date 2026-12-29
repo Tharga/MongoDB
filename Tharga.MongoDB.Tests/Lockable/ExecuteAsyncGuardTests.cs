@@ -50,7 +50,7 @@ public class ExecuteAsyncGuardTests : LockableTestBase
     {
         var sut = new LockableTestRepositoryCollection(_mongoDbServiceFactory);
 
-        var act = () => sut.ExecuteAsync(col => Task.FromResult(true), Operation.Update);
+        var act = () => sut.ExecuteAsync(_ => Task.FromResult(true), Operation.Update);
 
         var ex = await act.Should().ThrowAsync<InvalidOperationException>();
         ex.Which.Message.Should().Contain(nameof(Operation.Update));
@@ -63,7 +63,7 @@ public class ExecuteAsyncGuardTests : LockableTestBase
     {
         var sut = new LockableTestRepositoryCollection(_mongoDbServiceFactory);
 
-        var act = () => sut.ExecuteAsync(col => Task.FromResult(true), Operation.Delete);
+        var act = () => sut.ExecuteAsync(_ => Task.FromResult(true), Operation.Delete);
 
         var ex = await act.Should().ThrowAsync<InvalidOperationException>();
         ex.Which.Message.Should().Contain(nameof(Operation.Delete));
@@ -76,7 +76,7 @@ public class ExecuteAsyncGuardTests : LockableTestBase
     {
         var sut = new LockableTestRepositoryCollection(_mongoDbServiceFactory);
 
-        var act = () => sut.ExecuteAsync((col, _) => Task.FromResult(true), Operation.Update, CancellationToken.None);
+        var act = () => sut.ExecuteAsync((_, _) => Task.FromResult(true), Operation.Update, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
     }

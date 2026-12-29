@@ -2,9 +2,7 @@
 using System.Threading.Tasks;
 using Bogus;
 using AwesomeAssertions;
-using MongoDB.Bson;
 using MongoDB.Driver;
-using Tharga.MongoDB.Disk;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
@@ -25,7 +23,7 @@ public class UpdateAsyncTest : GenericRepositoryCollectionBaseTestBase
         var filter = new FilterDefinitionBuilder<TestEntity>().Empty;
         var updatedValue = new Faker<string>().Generate();
         var update = new UpdateDefinitionBuilder<TestEntity>().Set(x => x.ExtraValue, updatedValue);
-        var sut = await GetCollection() as DiskRepositoryCollectionBase<TestEntity, ObjectId>;
+        var sut = await GetCollection();
 
         //Act
         var result = await sut.UpdateOneAsync(filter, update);

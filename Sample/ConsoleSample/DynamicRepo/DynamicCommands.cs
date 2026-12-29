@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -53,7 +54,7 @@ internal class DynamicListCommand : AsyncActionCommandBase
 
         var response = await _dynRepository.GetAsync(instance).ToArrayAsync();
         var title = new[] { "Id", "Created" };
-        var data = response.Select(x => new[] { $"{x.Id}", x.Id.CreationTime.ToString("yyyy-MM-dd HH:mm:ss") });
+        var data = response.Select(x => new[] { $"{x.Id}", x.Id.CreationTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) });
         OutputTable(title, data);
     }
 }

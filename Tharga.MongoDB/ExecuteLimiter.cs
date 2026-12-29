@@ -130,6 +130,7 @@ internal class ExecuteLimiter : IExecuteLimiter, IQueueMonitor
             {
                 var current = Volatile.Read(ref _lastWaitTimeMs);
                 if (waitMs <= current) break;
+                // ReSharper disable once CompareOfFloatsByEqualityOperator -- asks whether the swap was applied, so it must be exact
                 if (Interlocked.CompareExchange(ref _lastWaitTimeMs, waitMs, current) == current) break;
                 spin.SpinOnce();
             }
@@ -322,7 +323,7 @@ internal class ExecuteLimiter : IExecuteLimiter, IQueueMonitor
         }
 
         public int IncrementQueued() => Interlocked.Increment(ref _queued);
-        public int DecrementQueued() => Interlocked.Decrement(ref _queued);
+        public void DecrementQueued() => Interlocked.Decrement(ref _queued);
         public int GetQueued() => Volatile.Read(ref _queued);
 
         // Distinct from _queued: this counts only operations that failed to take a slot immediately, which is
@@ -337,7 +338,7 @@ internal class ExecuteLimiter : IExecuteLimiter, IQueueMonitor
         public void ReArmRejectionWarning() => Interlocked.Exchange(ref _rejectionWarned, 0);
 
         public int IncrementExecuting() => Interlocked.Increment(ref _executing);
-        public int DecrementExecuting() => Interlocked.Decrement(ref _executing);
+        public void DecrementExecuting() => Interlocked.Decrement(ref _executing);
         public int GetExecuting() => Volatile.Read(ref _executing);
 
         public void TagConfiguration(string configurationName)
@@ -357,6 +358,7 @@ internal class ExecuteLimiter : IExecuteLimiter, IQueueMonitor
             {
                 var current = Volatile.Read(ref _lastWaitTimeMs);
                 if (waitMs <= current) break;
+                // ReSharper disable once CompareOfFloatsByEqualityOperator -- asks whether the swap was applied, so it must be exact
                 if (Interlocked.CompareExchange(ref _lastWaitTimeMs, waitMs, current) == current) break;
                 spin.SpinOnce();
             }

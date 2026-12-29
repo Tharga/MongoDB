@@ -48,7 +48,7 @@ public record MonitorOptions
     /// This can be a large, continuous stream proportional to database activity, so it is <b>off by default</b>.
     /// Collection metadata and (viewer-gated) queue metrics are forwarded regardless of this setting.
     /// </summary>
-    public bool ForwardCompletedCalls { get; set; } = false;
+    public bool ForwardCompletedCalls { get; set; }
 
     /// <summary>
     /// How often the agent forwards a queue-state snapshot to the central monitor (only while someone is

@@ -9,6 +9,7 @@ using Tharga.MongoDB.Tests.Lockable.Base;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
+// ReSharper disable AccessToDisposedClosure -- the lambdas run and finish inside the using scope
 namespace Tharga.MongoDB.Tests.Lockable;
 
 [Collection("Sequential")]
@@ -68,7 +69,7 @@ public class SetErrorStateLeaseTests : LockableTestBase
 
         LockScope<LockableTestEntity, ObjectId> otherOwner;
 
-        await using (var lease = await sut.LockManyAsync([mine.Id, stolen.Id]))
+        await using (await sut.LockManyAsync([mine.Id, stolen.Id]))
         {
             // Someone force-releases one of our locks and takes it for themselves.
             await sut.ReleaseOneAsync(stolen.Id, ReleaseMode.Any);

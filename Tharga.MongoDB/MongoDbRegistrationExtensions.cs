@@ -56,7 +56,7 @@ public static class MongoDbRegistrationExtensions
 
         services.AddSingleton(Options.Create(o));
         services.AddSingleton(Options.Create(o.Limiter));
-        services.AddSingleton(new MonitorRecordingState { Level = o.Monitor?.CallRecordingLevel ?? Configuration.CallRecordingLevel.OnDemand });
+        services.AddSingleton(new MonitorRecordingState { Level = o.Monitor?.CallRecordingLevel ?? CallRecordingLevel.OnDemand });
 
         BsonSerializer.TryRegisterSerializer(new FlexibleGuidSerializer(o.GuidStorageFormat));
         UnknownFields.Handling = o.UnknownFieldHandling;
@@ -71,8 +71,8 @@ public static class MongoDbRegistrationExtensions
         services.AddHttpClient();
 
         services.AddTransient<IExternalIpAddressService, ExternalIpAddressService>();
-        services.AddHttpClient(Atlas.AtlasTokenService.HttpClientName);
-        services.AddSingleton<Atlas.IAtlasTokenService, Atlas.AtlasTokenService>();
+        services.AddHttpClient(AtlasTokenService.HttpClientName);
+        services.AddSingleton<IAtlasTokenService, AtlasTokenService>();
         services.AddTransient<IMongoDbFirewallService, MongoDbFirewallService>();
         services.AddSingleton<ConnectionPoolMonitor>();
         services.AddSingleton<IConnectionPoolMonitor>(sp => sp.GetRequiredService<ConnectionPoolMonitor>());
@@ -94,11 +94,11 @@ public static class MongoDbRegistrationExtensions
         services.AddSingleton<IMongoDbClientProvider>(sp =>
             new MongoDbClientProvider(sp.GetRequiredService<CommandMonitorService>(), sp.GetRequiredService<IConnectionPoolMonitor>(), o._clusterConfigurators, sp.GetService<CommandActivityEmitter>()));
         services.AddSingleton<IMongoDbFirewallStateService, MongoDbFirewallStateService>();
-        services.AddHttpClient(Atlas.Quilt4NetFirewallProxyClient.HttpClientName);
-        services.AddSingleton<Atlas.Quilt4NetFirewallProxyClient>();
-        services.AddSingleton<Atlas.Quilt4NetFirewallService>();
-        services.AddSingleton<Atlas.Quilt4NetHeartbeatService>();
-        services.AddHostedService<Atlas.Quilt4NetHeartbeatService>(sp => sp.GetRequiredService<Atlas.Quilt4NetHeartbeatService>());
+        services.AddHttpClient(Quilt4NetFirewallProxyClient.HttpClientName);
+        services.AddSingleton<Quilt4NetFirewallProxyClient>();
+        services.AddSingleton<Quilt4NetFirewallService>();
+        services.AddSingleton<Quilt4NetHeartbeatService>();
+        services.AddHostedService(sp => sp.GetRequiredService<Quilt4NetHeartbeatService>());
         services.AddSingleton<ExecuteLimiter>();
         services.AddSingleton<IExecuteLimiter>(sp => sp.GetRequiredService<ExecuteLimiter>());
         services.AddSingleton<IQueueMonitor>(sp => sp.GetRequiredService<ExecuteLimiter>());
@@ -145,10 +145,9 @@ public static class MongoDbRegistrationExtensions
         services.AddTransient<IRepositoryConfiguration>(serviceProvider => new RepositoryConfiguration(serviceProvider, o));
         services.AddTransient<ICollectionProvider, CollectionProvider>(provider =>
         {
-            var collectionPool = provider.GetService<ICollectionPool>();
             var collectionProviderCache = provider.GetService<ICollectionProviderCache>();
             var mongoDbServiceFactory = provider.GetService<IMongoDbServiceFactory>();
-            return new CollectionProvider(collectionPool, collectionProviderCache, mongoDbServiceFactory, type =>
+            return new CollectionProvider(collectionProviderCache, mongoDbServiceFactory, type =>
             {
                 var service = provider.GetService(type);
                 return service;
@@ -244,7 +243,7 @@ public static class MongoDbRegistrationExtensions
                 services.AddSingleton<ICollectionCache, MemoryCollectionCache>();
             services.AddSingleton<IDatabaseMonitor, DatabaseMonitor>();
             services.AddSingleton<ICallLibrary, CallLibrary>();
-            services.AddSingleton<Internals.ICommunicationLog, Internals.CommunicationLog>();
+            services.AddSingleton<ICommunicationLog, CommunicationLog>();
         }
         else
         {

@@ -1,5 +1,4 @@
-﻿using System;
-
+﻿
 namespace Tharga.MongoDB.Configuration;
 
 public record MongoDbConfiguration

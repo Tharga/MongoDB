@@ -259,7 +259,7 @@ public class LiveMonitoringIntegrationTests
         public event EventHandler<CollectionInfoChangedEventArgs> CollectionInfoChangedEvent { add { } remove { } }
         public event EventHandler<CollectionDroppedEventArgs> CollectionDroppedEvent { add { } remove { } }
         public event EventHandler MonitorClientsChanged { add { } remove { } }
-        public IEnumerable<Configuration.ConfigurationName> GetConfigurations() => Array.Empty<Configuration.ConfigurationName>();
+        public IEnumerable<ConfigurationName> GetConfigurations() => Array.Empty<ConfigurationName>();
         public Task<CollectionInfo> GetInstanceAsync(CollectionFingerprint fingerprint) => Task.FromResult<CollectionInfo>(null);
         public Task RefreshStatsAsync(CollectionFingerprint fingerprint) => Task.CompletedTask;
         public Task TouchAsync(CollectionInfo collectionInfo) => Task.CompletedTask;

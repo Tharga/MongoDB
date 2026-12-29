@@ -71,6 +71,7 @@ internal static class SubDocuments
         if (typeof(SubDocumentBase).IsAssignableFrom(type)) return true;
         if (type == typeof(string)) return false;
 
+        // ReSharper disable once PossibleNullReferenceException -- callers pass a member or element type, never null
         return (type.IsInterface ? type.GetInterfaces().Append(type) : type.GetInterfaces())
             .Where(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>))
             .Any(x => typeof(SubDocumentBase).IsAssignableFrom(x.GetGenericArguments()[0]));

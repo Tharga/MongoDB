@@ -6,6 +6,7 @@ using Moq;
 using Tharga.MongoDB.Internals;
 using Xunit;
 
+// ReSharper disable AccessToDisposedClosure -- the lambdas run and finish inside the using scope
 namespace Tharga.MongoDB.Tests;
 
 public class CollectionProviderCacheTests

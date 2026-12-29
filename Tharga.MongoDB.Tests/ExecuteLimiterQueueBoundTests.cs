@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,7 +8,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Tharga.MongoDB.Disk;
-using Tharga.MongoDB.Internals;
 using Xunit;
 
 namespace Tharga.MongoDB.Tests;

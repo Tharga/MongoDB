@@ -180,6 +180,7 @@ public class InterceptorRegistrationTests
 
     private class RecordingInterceptor : ICollectionInterceptor
     {
+        // ReSharper disable once CollectionNeverQueried.Local -- a test double: it records what it was given
         public List<CollectionCallInfo> Calls { get; } = [];
 
         public ValueTask<InterceptDecision> BeforeCallAsync(CollectionCallInfo call, CancellationToken cancellationToken = default)
@@ -206,6 +207,7 @@ public class InterceptorRegistrationTests
             Setting = setting;
         }
 
+        // ReSharper disable once UnusedAutoPropertyAccessor.Local -- a test double: it only has to be resolvable
         public string Setting { get; }
 
         public ValueTask<InterceptDecision> BeforeCallAsync(CollectionCallInfo call, CancellationToken cancellationToken = default)

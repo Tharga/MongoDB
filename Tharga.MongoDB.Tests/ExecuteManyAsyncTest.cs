@@ -9,6 +9,7 @@ using MongoDB.Driver;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
+// ReSharper disable AccessToDisposedClosure -- the lambdas run and finish inside the using scope
 namespace Tharga.MongoDB.Tests;
 
 [Collection("Sequential")]
@@ -67,7 +68,7 @@ public class ExecuteManyAsyncTest : GenericRepositoryCollectionBaseTestBase
         Func<Task> act = async () =>
         {
             var count = 0;
-            await foreach (var item in sut.ExecuteManyAsync(
+            await foreach (var _ in sut.ExecuteManyAsync(
                 (collection, ct) => collection.FindAsync(Builders<TestEntity>.Filter.Empty, new FindOptions<TestEntity> { BatchSize = 1 }, ct),
                 cts.Token))
             {
@@ -118,7 +119,7 @@ public class ExecuteManyAsyncTest : GenericRepositoryCollectionBaseTestBase
 
 [Collection("Sequential")]
 [CollectionDefinition("Sequential", DisableParallelization = true)]
-public class LockableExecuteManyAsyncTest : Tharga.MongoDB.Tests.Lockable.Base.LockableTestBase
+public class LockableExecuteManyAsyncTest : Lockable.Base.LockableTestBase
 {
     [Fact]
     [Trait("Category", "Database")]

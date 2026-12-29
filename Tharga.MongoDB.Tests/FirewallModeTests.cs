@@ -10,6 +10,7 @@ public class FirewallModeTests
     public void GetFirewallMode_None_WhenNull()
     {
         MongoDbApiAccess access = null;
+        // ReSharper disable once ExpressionIsAlwaysNull -- null on purpose
         access.GetFirewallMode().Should().Be(FirewallMode.None);
     }
 
@@ -79,6 +80,7 @@ public class FirewallModeTests
     public void HasFirewallConfiguration_False_WhenNull()
     {
         MongoDbApiAccess access = null;
+        // ReSharper disable once ExpressionIsAlwaysNull -- null on purpose
         access.HasFirewallConfiguration().Should().BeFalse();
     }
 

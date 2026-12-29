@@ -13,12 +13,10 @@ public class DiskRepoController : ControllerBase
     ];
 
     private readonly IWeatherForecastRepository _weatherForecastRepository;
-    private readonly ILogger<DiskRepoController> _logger;
 
-    public DiskRepoController(IWeatherForecastRepository weatherForecastRepository, ILogger<DiskRepoController> logger)
+    public DiskRepoController(IWeatherForecastRepository weatherForecastRepository)
     {
         _weatherForecastRepository = weatherForecastRepository;
-        _logger = logger;
     }
 
     [HttpGet("Random")]

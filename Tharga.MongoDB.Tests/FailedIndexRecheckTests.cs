@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
-using Tharga.MongoDB;
 using Tharga.MongoDB.Configuration;
 using Tharga.MongoDB.Internals;
 using Xunit;
@@ -44,7 +43,7 @@ public class FailedIndexRecheckTests
     public void DatabaseOptions_FailedIndexRecheckInterval_DefaultsToOneHour()
     {
         // Default-on; set to null to disable. One-hour interval is cheap (empty ticks are no-ops).
-        new DatabaseOptions().FailedIndexRecheckInterval.Should().Be(System.TimeSpan.FromHours(1));
+        new DatabaseOptions().FailedIndexRecheckInterval.Should().Be(TimeSpan.FromHours(1));
     }
 
     [Fact]

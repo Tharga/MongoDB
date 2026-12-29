@@ -7,6 +7,7 @@ using Tharga.MongoDB.Tests.Lockable.Base;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
+// ReSharper disable AccessToDisposedClosure -- the lambdas run and finish inside the using scope
 namespace Tharga.MongoDB.Tests.Lockable;
 
 [Collection("Sequential")]
@@ -96,7 +97,7 @@ public class EntityScopeExtensionsTests : LockableTestBase
         await using var scope = await repository.PickForDeleteAsync(entity.Id);
 
         //Act
-        var result = await scope.ExecuteAsync(e => Task.FromResult<LockableTestEntity>(default));
+        var result = await scope.ExecuteAsync(_ => Task.FromResult<LockableTestEntity>(default));
 
         //Assert
         result.Should().BeNull();
@@ -161,7 +162,7 @@ public class EntityScopeExtensionsTests : LockableTestBase
         Exception capturedException = null;
 
         //Act
-        var result = await scope.ExecuteAsync(
+        await scope.ExecuteAsync(
             _ => throw new InvalidOperationException("Oups"),
             (kind, e) => { capturedKind = kind; capturedException = e; });
 
@@ -188,7 +189,7 @@ public class EntityScopeExtensionsTests : LockableTestBase
         //Act — legacy Action<Exception> overload
         await scope.ExecuteAsync(
             _ => throw new InvalidOperationException("Oups"),
-            (Action<Exception>)(e => captured = e));
+            (e => captured = e));
 
         //Assert — exception flows to the legacy handler unchanged
         captured.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be("Oups");
@@ -209,6 +210,7 @@ public class EntityScopeExtensionsTests : LockableTestBase
         //Act — explicitly null structured handler
         var act = () => scope.ExecuteAsync(
             _ => throw new InvalidOperationException("Oups"),
+            // ReSharper disable once RedundantArgumentDefaultValue -- the explicit null is what this test checks
             (Action<LockableErrorKind, Exception>)null);
 
         //Assert — same propagation behavior as before this overload existed

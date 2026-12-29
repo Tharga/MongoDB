@@ -11,6 +11,7 @@ public class AssemblyVersionExtensionsTests
     {
         System.Reflection.Assembly assembly = null;
 
+        // ReSharper disable once ExpressionIsAlwaysNull -- null on purpose
         assembly.GetLibraryVersion().Should().BeNull();
     }
 

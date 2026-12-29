@@ -1,4 +1,3 @@
-using Tharga.MongoDB.Internals;
 
 namespace Tharga.MongoDB;
 

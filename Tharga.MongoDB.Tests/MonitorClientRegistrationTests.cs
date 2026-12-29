@@ -5,7 +5,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Tharga.Communication.Client;
 using Tharga.MongoDB.Monitor.Client;
 using Xunit;
 
@@ -37,8 +36,8 @@ public class MonitorClientRegistrationTests
         services.AddMongoDbMonitorClient(EmptyConfiguration(), sendTo: "https://hub.example/monitor");
 
         var provider = services.BuildServiceProvider();
-        var handlerTypes = provider.GetRequiredService<Tharga.Communication.MessageHandler.IHandlerTypeService>();
-        handlerTypes.TryGetHandler(typeof(Tharga.Communication.Contract.SubscriptionStateChanged), out _)
+        var handlerTypes = provider.GetRequiredService<Communication.MessageHandler.IHandlerTypeService>();
+        handlerTypes.TryGetHandler(typeof(Communication.Contract.SubscriptionStateChanged), out _)
             .Should().BeTrue("the client must keep Tharga.Communication's built-in subscription handler, " +
                              "otherwise HasSubscribers<T> never turns true and agents never send live (queue) data");
     }
@@ -61,7 +60,7 @@ public class MonitorClientRegistrationTests
     {
         var services = new ServiceCollection();
         var existing = EmptyConfiguration();
-        services.AddSingleton<IConfiguration>(existing);
+        services.AddSingleton(existing);
 
         var fresh = EmptyConfiguration();
         services.AddMongoDbMonitorClient(fresh, sendTo: "https://hub.example/monitor");

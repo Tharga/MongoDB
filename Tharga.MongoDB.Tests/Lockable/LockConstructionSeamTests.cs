@@ -82,6 +82,7 @@ public class LockConstructionSeamTests
     public void WithLock_NullEntity_Throws()
     {
         SeamTestEntity entity = null;
+        // ReSharper disable once ExpressionIsAlwaysNull -- null on purpose
         var act = () => entity.WithLock(new Lock { LockKey = Guid.NewGuid(), LockTime = DateTime.UtcNow, ExpireTime = DateTime.UtcNow.AddMinutes(1) });
 
         act.Should().Throw<ArgumentNullException>();

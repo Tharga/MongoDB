@@ -16,6 +16,7 @@ public sealed class CollectionInfoCache
 {
     private readonly ConcurrentDictionary<string, Entry> _entries = new();
 
+    // ReSharper disable once NotAccessedPositionalProperty.Global -- public API: when the entry was last refreshed
     public sealed record Entry(CollectionInfo Info, DateTime RefreshedAt);
 
     public bool IsEmpty => _entries.IsEmpty;

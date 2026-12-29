@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -47,10 +46,6 @@ internal class ExternalIpAddressService : IExternalIpAddressService
                 catch (HttpRequestException e)
                 {
                     _logger.LogWarning(e, $"Failed to call '{{uri}}'. {e.Message}", uri);
-                }
-                catch (Exception)
-                {
-                    throw;
                 }
             }
 

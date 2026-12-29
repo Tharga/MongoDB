@@ -344,7 +344,7 @@ else
         _revalidator.EnqueueLowMany(_model.Skip(DefaultPageSize).Select(x => x.Key));
     }
 
-    private async Task RevalidateOneAsync(string key, System.Threading.CancellationToken ct)
+    private async Task RevalidateOneAsync(string key, CancellationToken ct)
     {
         if (_disposed) return;
 
@@ -550,11 +550,13 @@ else
 
     void OnCellRender(DataGridCellRenderEventArgs<CollectionModel> args)
     {
+        // ReSharper disable once PossibleNullReferenceException -- the grid raises CellRender only for a data cell, with Column and Data set
         var cssClass = args.Column.CssClass;
         if (string.IsNullOrEmpty(cssClass)) return;
 
         // Loading takes precedence over the unknown-value yellow / mismatch pink.
         // Uses Radzen's info-light theme token so it adapts to light/dark themes.
+        // ReSharper disable once PossibleNullReferenceException -- the grid raises CellRender only for a data cell, with Column and Data set
         if (args.Data.IsRevalidating && (
             cssClass.StartsWith("css-count") || cssClass.StartsWith("css-size") ||
             cssClass.StartsWith("css-indices") || cssClass.StartsWith("css-clean") ||

@@ -24,7 +24,6 @@ public sealed class RevalidationQueue : IDisposable
     private readonly object _enqLock = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _signal = new(0, int.MaxValue);
-    private Task _loop;
     private int _disposed;
     private int _started;
 
@@ -51,7 +50,7 @@ public sealed class RevalidationQueue : IDisposable
     internal void Start()
     {
         if (Interlocked.Exchange(ref _started, 1) != 0) return;
-        _loop = Task.Run(() => RunAsync(_cts.Token));
+        _ = Task.Run(() => RunAsync(_cts.Token));
     }
 
     public void EnqueueHigh(string key) => Enqueue(key, high: true);
@@ -122,9 +121,11 @@ public sealed class RevalidationQueue : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        // ReSharper disable EmptyGeneralCatchClause -- best effort while disposing
         try { _cts.Cancel(); } catch { }
         try { _signal.Release(int.MaxValue / 2); } catch { } // wake the loop
-        // Don't await _loop — let it drain naturally on the background thread.
+        // ReSharper restore EmptyGeneralCatchClause
+        // Don't wait for the loop — let it drain naturally on the background thread.
         _cts.Dispose();
         _gate.Dispose();
         _signal.Dispose();
