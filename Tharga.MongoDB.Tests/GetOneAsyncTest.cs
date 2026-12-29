@@ -55,6 +55,7 @@ public class GetOneAsyncTest : GenericRepositoryCollectionBaseTestBase
         var sut = await GetCollection();
 
         //Act
+        // ReSharper disable once RedundantTypeArgumentsOfMethod -- the type argument is what this test is about
         var result = await sut.GetOneAsync<TestEntity>(options: OneOption<TestEntity>.First);
 
         //Assert

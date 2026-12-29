@@ -9,6 +9,7 @@ using MongoDB.Driver;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
+// ReSharper disable RedundantTypeArgumentsOfMethod -- the derived type is the point of each call
 namespace Tharga.MongoDB.Tests;
 
 /// <summary>
@@ -37,7 +38,7 @@ public class PolymorphicQueryTests : MongoDbTestBase
         _quiet = new PolyDog { Name = "Quiet", Barks = false, Rank = 1 };
         _puppy = new PolyPuppy { Name = "Puppy", Barks = true, Rank = 3, AgeMonths = 4 };
         _cat = new PolyCat { Name = "Cat", Indoor = true };
-        foreach (var item in new PolyAnimal[] { _animal, _barker, _quiet, _puppy, _cat }) await _sut.AddAsync(item);
+        foreach (var item in new[] { _animal, _barker, _quiet, _puppy, _cat }) await _sut.AddAsync(item);
     }
 
     [Fact]

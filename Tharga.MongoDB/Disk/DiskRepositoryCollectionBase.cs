@@ -680,7 +680,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         await foreach (var item in StreamCursorAsync(
             nameof(GetAsync),
             (c, ct) => c.FindAsync(effectiveFilter, findOptions, ct),
-            async (c, item) => (TDerived)await CleanEntityAsync(c, (TEntity)item),
+            async (c, item) => (TDerived)await CleanEntityAsync(c, item),
             effectiveFilter,
             cancellationToken))
         {
@@ -719,7 +719,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 {
                     foreach (var item in cursor.Current)
                     {
-                        items.Add((TDerived)await CleanEntityAsync(collection, (TEntity)item));
+                        items.Add((TDerived)await CleanEntityAsync(collection, item));
                     }
                 }
             }
@@ -763,7 +763,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                 _ => throw new ArgumentOutOfRangeException(nameof(options), options.Mode, null)
             };
 
-            return ((TDerived)await CleanEntityAsync(collection, (TEntity)item), item == null ? 0 : 1);
+            return ((TDerived)await CleanEntityAsync(collection, item), item == null ? 0 : 1);
         }, Operation.Read, cancellationToken, effectiveFilter);
     }
 

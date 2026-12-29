@@ -15,8 +15,14 @@
       abstract members, the lockable pass-through. Found on the way: the collection registers its `Types` only when it
       is initiated, after a first read has built its filter, so each derived read calls `RegisterTypes()` first
       (test `TheFirstDerivedRead_FindsASubtypeListedInTypes`). 30 of 30 green on both frameworks.
-- [~] 3. Verify: mutations, Release build 0 warnings, inspection 0, full suite, CI set.
-- [ ] 4. README section; close-out.
+- [x] 3. Mutations, each confirmed applied in the diff, each red: the driver's `OfType` (3), own discriminator only (9),
+      the collection's own type filtered (1), the derived filter dropped (9), no `RegisterTypes` (1), no sort (2), total
+      counted without the type filter (2), no cleaning (1), no filter for the monitor (1), no projection (1), the
+      lockable count passing the wrong filter (1). The inspection found 3 redundant casts and explicit type arguments in
+      the tests: removed or suppressed with a reason, back to 0. Release build 0 warnings; full suite 2,418, 0 failed,
+      12 skipped (the two enabled `GetOneAsyncTest` cases no longer skip); CI set 1,444.
+- [x] 4. README "Type hierarchies in one collection", under Customize collections.
+- [~] 5. Close-out.
 
 ## Notes
 
