@@ -52,6 +52,7 @@ public class GetOneAsyncTest : GenericRepositoryCollectionBaseTestBase
     public async Task ByType()
     {
         //Arrange
+        // ReSharper disable once UnusedVariable -- kept for the skipped test, whose body is commented out until the feature exists
         var sut = await GetCollection();
 
         //Act
@@ -68,6 +69,7 @@ public class GetOneAsyncTest : GenericRepositoryCollectionBaseTestBase
     public async Task SubType()
     {
         //Arrange
+        // ReSharper disable once UnusedVariable -- kept for the skipped test, whose body is commented out until the feature exists
         var sut = await GetCollection();
 
         //Act

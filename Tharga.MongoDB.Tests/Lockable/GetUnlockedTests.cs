@@ -19,7 +19,6 @@ public class GetUnlockedTests : LockableTestBase
     {
         //Arrange
         var sut = new LockableTestRepositoryCollection(_mongoDbServiceFactory);
-        var lockableTestEntity = new LockableTestEntity { Id = ObjectId.GenerateNewId() };
         var entityWithLock = new LockableTestEntity { Id = ObjectId.GenerateNewId() };
         await sut.AddAsync(entityWithLock);
         await sut.PickForUpdateAsync(entityWithLock.Id);

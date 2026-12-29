@@ -7,8 +7,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
-using Tharga.MongoDB;
 using Tharga.MongoDB.Configuration;
+
+namespace Tharga.MongoDB;
 
 internal class CallLibrary : ICallLibrary
 {
@@ -29,7 +30,6 @@ internal class CallLibrary : ICallLibrary
     private long _lastNotifyTicks;
 
     private readonly Channel<object> _channel;
-    private readonly Task _consumerTask;
 
     public event EventHandler CallChanged;
 
@@ -41,7 +41,7 @@ internal class CallLibrary : ICallLibrary
         _slowest = new PriorityQueue<CallInfo, double>();
 
         _channel = Channel.CreateUnbounded<object>(new UnboundedChannelOptions { SingleReader = true });
-        _consumerTask = Task.Run(ProcessChannelAsync);
+        _ = Task.Run(ProcessChannelAsync);
     }
 
     public void StartCall(CallStartEventArgs e)

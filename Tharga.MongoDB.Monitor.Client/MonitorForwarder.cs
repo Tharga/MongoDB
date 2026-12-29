@@ -360,6 +360,7 @@ internal sealed class MonitorForwarder : IHostedService, IDisposable
                 && (_liveMonitoringState.Active || _clientCommunication.HasSubscribers<LiveMonitoringMarker>());
             if (!connected || !hasSubscribers)
             {
+                // ReSharper disable once ConditionIsAlwaysTrueOrFalse -- both values are logged as they are, for clarity
                 LogLiveStateChange(connected, hasSubscribers, false);
                 return;
             }
@@ -385,7 +386,9 @@ internal sealed class MonitorForwarder : IHostedService, IDisposable
                 byServer[c.ServerKey] = baseDto with { OpenConnections = c.OpenConnections, MaxPoolSize = c.MaxPoolSize };
             }
             var pools = byServer.Values.ToList();
+            // ReSharper disable ConditionIsAlwaysTrueOrFalse -- both values are logged as they are, for clarity
             LogLiveStateChange(connected, hasSubscribers, pools.Count > 0);
+            // ReSharper restore ConditionIsAlwaysTrueOrFalse
 
             // A live view is watching (gated above). Report whenever the agent has any pool to show —
             // even fully idle (all zeros) — so an idle agent still surfaces a line alongside the active

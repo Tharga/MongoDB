@@ -98,7 +98,7 @@ public static class MongoDbRegistrationExtensions
         services.AddSingleton<Quilt4NetFirewallProxyClient>();
         services.AddSingleton<Quilt4NetFirewallService>();
         services.AddSingleton<Quilt4NetHeartbeatService>();
-        services.AddHostedService<Quilt4NetHeartbeatService>(sp => sp.GetRequiredService<Quilt4NetHeartbeatService>());
+        services.AddHostedService(sp => sp.GetRequiredService<Quilt4NetHeartbeatService>());
         services.AddSingleton<ExecuteLimiter>();
         services.AddSingleton<IExecuteLimiter>(sp => sp.GetRequiredService<ExecuteLimiter>());
         services.AddSingleton<IQueueMonitor>(sp => sp.GetRequiredService<ExecuteLimiter>());
@@ -145,10 +145,9 @@ public static class MongoDbRegistrationExtensions
         services.AddTransient<IRepositoryConfiguration>(serviceProvider => new RepositoryConfiguration(serviceProvider, o));
         services.AddTransient<ICollectionProvider, CollectionProvider>(provider =>
         {
-            var collectionPool = provider.GetService<ICollectionPool>();
             var collectionProviderCache = provider.GetService<ICollectionProviderCache>();
             var mongoDbServiceFactory = provider.GetService<IMongoDbServiceFactory>();
-            return new CollectionProvider(collectionPool, collectionProviderCache, mongoDbServiceFactory, type =>
+            return new CollectionProvider(collectionProviderCache, mongoDbServiceFactory, type =>
             {
                 var service = provider.GetService(type);
                 return service;

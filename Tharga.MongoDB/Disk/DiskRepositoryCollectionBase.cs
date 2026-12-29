@@ -25,10 +25,12 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
 {
     private const int AutoFetchTargetBytes = 4 * 1024 * 1024;
     private const int AutoFetchMinimum = 100;
+    // ReSharper disable once StaticMemberInGenericType -- one cache per entity type is intended; it is keyed by collection
     private static readonly ConcurrentDictionary<string, int> _autoFetchSizeCache = new();
     private readonly IExecuteLimiter _databaseExecutor;
     private readonly ICollectionPool _collectionPool;
     private readonly IInitiationLibrary _initiationLibrary;
+    // ReSharper disable once StaticMemberInGenericType -- one lock map per entity type is intended; it is keyed by collection
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> _fetchLocks = new();
     private int? _autoFetchSize;
 
@@ -200,7 +202,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                         try { return filter.Render(new RenderArgs<TEntity>(serializer, registry)).ToJson(); }
                         catch { return null; }
                     };
-                    explainProvider = async ct =>
+                    explainProvider = async explainCancellationToken =>
                     {
                         try
                         {
@@ -214,7 +216,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
                                 },
                                 { "verbosity", "executionStats" }
                             };
-                            var explanation = await collection.Database.RunCommandAsync<BsonDocument>(command, cancellationToken: ct);
+                            var explanation = await collection.Database.RunCommandAsync<BsonDocument>(command, cancellationToken: explainCancellationToken);
                             return explanation.ToJson(new JsonWriterSettings { Indent = true });
                         }
                         catch { return null; }
@@ -280,6 +282,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         }
     }
 
+    // ReSharper disable once StaticMemberInGenericType -- the same constant text for every entity type
     private static readonly string MeasureDetails = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
     {
         { "Monitor", "MongoDB" },
@@ -1241,7 +1244,7 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         steps?.Add(new StepResponse { Timestamp = Stopwatch.GetTimestamp(), Step = nameof(FireCallStartEvent) });
 
         IAsyncCursor<T> cursor = null;
-        IMongoCollection<TEntity> collection = null;
+        IMongoCollection<TEntity> collection;
         try
         {
             try

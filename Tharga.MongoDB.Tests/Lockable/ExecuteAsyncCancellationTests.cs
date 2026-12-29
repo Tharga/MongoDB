@@ -8,6 +8,7 @@ using Tharga.MongoDB.Tests.Lockable.Base;
 using Tharga.MongoDB.Tests.Support;
 using Xunit;
 
+// ReSharper disable AccessToDisposedClosure -- the lambdas run and finish inside the using scope
 namespace Tharga.MongoDB.Tests.Lockable;
 
 /// <summary>
@@ -39,7 +40,7 @@ public class ExecuteAsyncCancellationTests : LockableTestBase
         using var cancellation = new CancellationTokenSource();
         var received = CancellationToken.None;
 
-        await sut.ExecuteAsync((col, ct) =>
+        await sut.ExecuteAsync((_, ct) =>
         {
             received = ct;
             return Task.FromResult(true);

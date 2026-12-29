@@ -11,6 +11,7 @@ using Tharga.MongoDB.Atlas;
 using Tharga.MongoDB.Configuration;
 using Xunit;
 
+// ReSharper disable PossibleNullReferenceException -- the requests the client sends always carry a URI
 namespace Tharga.MongoDB.Tests;
 
 public class Quilt4NetFirewallServiceTests

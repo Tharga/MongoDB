@@ -8,6 +8,7 @@ using MongoDB.Driver;
 using Tharga.MongoDB.Lockable;
 using Xunit;
 
+// ReSharper disable AccessToDisposedClosure -- the lambdas run and finish inside the using scope
 namespace Tharga.MongoDB.Tests.Lockable;
 
 /// <summary>
@@ -19,9 +20,11 @@ public class DocumentLeaseAppliedDecisionTests
 {
     private record LeaseSeamEntity : LockableEntityBase
     {
+        // ReSharper disable once UnusedAutoPropertyAccessor.Local -- a test double: the stored shape
         public string Data { get; init; }
     }
 
+    // ReSharper disable once NotAccessedPositionalProperty.Local -- a test double: it records what it was given
     private sealed record ReleaseCall(ObjectId Id, CommitMode? Mode, Exception Exception);
 
     private static (DocumentLease<LeaseSeamEntity, ObjectId> Lease, List<ReleaseCall> Calls, LeaseSeamEntity First, LeaseSeamEntity Second) BuildLease(Action onFirstRelease = null)
@@ -112,6 +115,7 @@ public class DocumentLeaseAppliedDecisionTests
         var second = new LeaseSeamEntity { Id = ObjectId.GenerateNewId(), Data = "second" };
         var marked = new List<ObjectId>();
 
+        // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local -- a test double: the flag picks how the entry behaves
         DocumentLeaseEntry<LeaseSeamEntity, ObjectId> BuildEntry(LeaseSeamEntity entity, bool fails)
         {
             Func<LeaseSeamEntity, CommitMode?, Exception, IClientSessionHandle, Task> releaseAction = (e, _, _, _) =>

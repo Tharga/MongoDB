@@ -45,7 +45,8 @@ internal sealed class Quilt4NetFirewallProxyClient
     {
         var uri = new Uri(new Uri(string.IsNullOrEmpty(baseUrl) ? DefaultBaseUrl : baseUrl), path);
         var httpClient = _httpClientFactory.CreateClient(HttpClientName);
-        using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, uri);
+        request.Content = JsonContent.Create(body);
         request.Headers.Add("X-API-KEY", apiKey);
 
         using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);

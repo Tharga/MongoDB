@@ -23,7 +23,7 @@ public class TransactionsTests : LockableTestBase
         var entity = new LockableTestEntity { Id = ObjectId.GenerateNewId(), Data = "before" };
         await sut.AddAsync(entity);
 
-        await _mongoDbServiceFactory.WithTransactionAsync(async (session, ct) =>
+        await _mongoDbServiceFactory.WithTransactionAsync(async (session, _) =>
         {
             await using var scope = await sut.LockAsync(entity.Id, session: session);
             await scope.CommitAsync(CommitMode.Update, scope.Entity with { Data = "after" });
@@ -45,7 +45,7 @@ public class TransactionsTests : LockableTestBase
 
         Func<Task> act = async () =>
         {
-            await _mongoDbServiceFactory.WithTransactionAsync(async (session, ct) =>
+            await _mongoDbServiceFactory.WithTransactionAsync(async (session, _) =>
             {
                 await using var scope = await sut.LockAsync(entity.Id, session: session);
                 await scope.CommitAsync(CommitMode.Update, scope.Entity with { Data = "should-not-stick" });
@@ -116,7 +116,7 @@ public class TransactionsTests : LockableTestBase
         await lockable.AddAsync(entity);
 
         // First transaction: commit both
-        await _mongoDbServiceFactory.WithTransactionAsync(async (session, ct) =>
+        await _mongoDbServiceFactory.WithTransactionAsync(async (session, _) =>
         {
             await using var scope = await lockable.LockAsync(entity.Id, session: session);
             await scope.CommitAsync(CommitMode.Update, scope.Entity with { Data = "x-commit" });
@@ -127,7 +127,7 @@ public class TransactionsTests : LockableTestBase
         (await lockable.CountAsync(_ => true)).Should().Be(2);
 
         // Second transaction: abort by exception
-        Func<Task> act = async () => await _mongoDbServiceFactory.WithTransactionAsync(async (session, ct) =>
+        Func<Task> act = async () => await _mongoDbServiceFactory.WithTransactionAsync(async (session, _) =>
         {
             await using var scope = await lockable.LockAsync(entity.Id, session: session);
             await scope.CommitAsync(CommitMode.Update, scope.Entity with { Data = "x-rollback" });

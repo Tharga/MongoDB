@@ -29,7 +29,7 @@ public static class ThargaMcpBuilderExtensions
 
         if (options.Atlas != null)
         {
-            builder.Services.AddSingleton(sp => new AtlasV2HttpClient(options.Atlas));
+            builder.Services.AddSingleton(_ => new AtlasV2HttpClient(options.Atlas));
             builder.AddToolProvider<AtlasMongoDbToolProvider>();
         }
 

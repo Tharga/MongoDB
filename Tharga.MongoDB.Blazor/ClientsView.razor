@@ -155,7 +155,7 @@ else
     {
         _subscriptions = DatabaseMonitor.GetSubscriptions()
             .Select(kvp => new SubscriptionEntry { Topic = kvp.Key, Count = kvp.Value })
-            .OrderBy(x => x.Topic)
+            .OrderBy(x => x.Topic, StringComparer.CurrentCulture)
             .ToArray();
     }
 

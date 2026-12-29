@@ -811,8 +811,10 @@ public class LockableRepositoryCollectionBase<TEntity, TKey> : RepositoryCollect
         return interval > MaxWaitRecheckInterval ? MaxWaitRecheckInterval : interval;
     }
 
+    // ReSharper disable StaticMemberInGenericType -- constants, the same for every entity type
     private static readonly TimeSpan MinWaitRecheckInterval = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan MaxWaitRecheckInterval = TimeSpan.FromSeconds(5);
+    // ReSharper restore StaticMemberInGenericType
 
     /// <summary>
     /// The loop behind every <c>WaitFor*</c>. <paramref name="sorted"/> false: one document by id, which stops once its
@@ -1018,6 +1020,7 @@ public class LockableRepositoryCollectionBase<TEntity, TKey> : RepositoryCollect
         var timeout = entityLock.ExpireTime - entityLock.LockTime;
         var lockInfo = BuildLockInfo(entityLock, exception);
         var expired = lockTime > timeout;
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalse -- the guard at the top already throws; kept so the condition reads on its own
         var delayedCommit = expired && commit && exception == null && AllowDelayedCommit;
 
         // Strict-TTL gate: throw on expired commit / expired exception-release unless this is

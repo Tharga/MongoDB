@@ -99,7 +99,7 @@ public class AssureIndexBySchemaTests : MongoDbTestBase
         var byNameNames = (await byNameFetch.Value.Indexes.ListAsync()).ToList()
             .Select(x => x.GetValue("name").AsString)
             .Where(x => !x.StartsWith("_id_"))
-            .OrderBy(x => x)
+            .OrderBy(x => x, StringComparer.Ordinal)
             .ToArray();
 
         // New context for a clean BySchema run
@@ -111,7 +111,7 @@ public class AssureIndexBySchemaTests : MongoDbTestBase
         var bySchemaNames = (await bySchemaFetch.Value.Indexes.ListAsync()).ToList()
             .Select(x => x.GetValue("name").AsString)
             .Where(x => !x.StartsWith("_id_"))
-            .OrderBy(x => x)
+            .OrderBy(x => x, StringComparer.Ordinal)
             .ToArray();
 
         bySchemaNames.Should().BeEquivalentTo(byNameNames);

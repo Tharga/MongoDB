@@ -212,6 +212,7 @@ else
 
     void OnCellRender(DataGridCellRenderEventArgs<CallInfo> args)
     {
+        // ReSharper disable once PossibleNullReferenceException -- the grid raises CellRender only for a data cell, with Column and Data set
         var cssClass = args.Column.CssClass;
         if (string.IsNullOrEmpty(cssClass) || !cssClass.StartsWith("final")) return;
 

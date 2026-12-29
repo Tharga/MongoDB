@@ -9,7 +9,7 @@ using Tharga.MongoDB.Disk;
 var services = new ServiceCollection();
 services.AddMongoDB(services.BuildServiceProvider().GetService<IConfiguration>(), o =>
 {
-    o.ConnectionStringLoader = (ConfigurationName _, IServiceProvider _) => Task.FromResult<ConnectionString>("mongodb://localhost:27017/SimpleDemo");
+    o.ConnectionStringLoader = (_, _) => Task.FromResult<ConnectionString>("mongodb://localhost:27017/SimpleDemo");
     o.ActionEvent = e => { Console.WriteLine(e.Action.Message); };
 });
 

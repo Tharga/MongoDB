@@ -32,12 +32,11 @@ public class CallLibraryCapTests
         };
     }
 
-    private static Guid RunCall(CallLibrary sut)
+    private static void RunCall(CallLibrary sut)
     {
         var key = Guid.NewGuid();
         sut.StartCall(new CallStartEventArgs(key, Fingerprint(), "fn", Operation.Read));
         sut.EndCall(new CallEndEventArgs(key, TimeSpan.FromMilliseconds(1), null, 1));
-        return key;
     }
 
     [Fact]

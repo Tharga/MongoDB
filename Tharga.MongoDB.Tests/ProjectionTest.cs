@@ -20,6 +20,7 @@ public class ProjectionTest : GenericRepositoryCollectionBaseTestBase
     public async Task GetOneProjectionAsyncTest()
     {
         //Arrange
+        // ReSharper disable once UnusedVariable -- kept for the skipped test, whose body is commented out until the feature exists
         var sut = await GetCollection();
 
         //Act

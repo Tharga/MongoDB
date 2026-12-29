@@ -52,6 +52,7 @@
             }
             else
             {
+                // ReSharper disable once AssignNullToNotNullAttribute -- Radzen shows no detail when it is null
                 NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = $"Failed {label}", Detail = p.Error?.Message });
             }
         });

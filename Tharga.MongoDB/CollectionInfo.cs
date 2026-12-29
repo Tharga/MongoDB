@@ -8,6 +8,7 @@ public record CollectionInfo : CollectionFingerprint
     public string DatabasePart { get; init; }
     public Discovery Discovery { get; set; }
     public required Registration Registration { get; init; }
+    // ReSharper disable once TypeWithSuspiciousEqualityIsUsedInRecord.Global -- record equality is never used; collections are matched by Key
     public required string[] EntityTypes { get; init; }
     public required Type CollectionType { get; init; }
 

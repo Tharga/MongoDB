@@ -69,6 +69,17 @@ public class CreateCollectionStrategyConfigurationTests
     }
 
     [Fact]
+    public void LoaderGeneralStrategy_AppliesWithoutANamedEntry()
+    {
+        // The tree's own value, not a named entry (#187: ReSharper reads this operand as always null).
+        var loaded = new MongoDbConfigurationTree { CreateCollectionStrategy = CreateStrategy.CreateOnGet };
+
+        var result = Resolve(new Dictionary<string, string> { { "MongoDB:CreateCollectionStrategy", "CreateOnAdd" } }, loaded);
+
+        result.CreateCollectionStrategy.Should().Be(CreateStrategy.CreateOnGet);
+    }
+
+    [Fact]
     public void LoaderWithoutStrategy_FallsThroughToAppSettings()
     {
         var loaded = new MongoDbConfigurationTree

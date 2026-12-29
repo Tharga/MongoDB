@@ -9,15 +9,13 @@ namespace Tharga.MongoDB.Internals;
 
 internal class CollectionProvider : ICollectionProvider
 {
-    private readonly ICollectionPool _collectionPool;
     private readonly ICollectionProviderCache _collectionProviderCache;
     private readonly IMongoDbServiceFactory _mongoDbServiceFactory;
     private readonly Func<Type, object> _serviceLoader;
     private readonly Func<Type, Type> _typeLoader;
 
-    public CollectionProvider(ICollectionPool collectionPool, ICollectionProviderCache collectionProviderCache, IMongoDbServiceFactory mongoDbServiceFactory, Func<Type, object> serviceLoader, Func<Type, Type> typeLoader)
+    public CollectionProvider(ICollectionProviderCache collectionProviderCache, IMongoDbServiceFactory mongoDbServiceFactory, Func<Type, object> serviceLoader, Func<Type, Type> typeLoader)
     {
-        _collectionPool = collectionPool;
         _collectionProviderCache = collectionProviderCache;
         _mongoDbServiceFactory = mongoDbServiceFactory;
         _serviceLoader = serviceLoader;

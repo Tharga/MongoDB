@@ -204,6 +204,7 @@ public class SubDocumentUnknownFieldHandlingTests : IDisposable
     private sealed class ShipmentCollection(IMongoDbServiceFactory factory, ILogger logger, bool autoClean)
         : DiskRepositoryCollectionBase<Shipment, ObjectId>(factory, logger)
     {
+        // ReSharper disable once MemberHidesStaticFromOuterClass -- returns the outer constant on purpose
         public override string CollectionName => SubDocumentUnknownFieldHandlingTests.CollectionName;
         public override bool AutoClean => autoClean;
     }

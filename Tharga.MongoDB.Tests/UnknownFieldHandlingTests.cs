@@ -173,6 +173,7 @@ public class UnknownFieldHandlingTests : IDisposable
     private sealed class UnknownCollection(IMongoDbServiceFactory factory, ILogger logger, bool autoClean)
         : DiskRepositoryCollectionBase<TestEntity, ObjectId>(factory, logger)
     {
+        // ReSharper disable once MemberHidesStaticFromOuterClass -- returns the outer constant on purpose
         public override string CollectionName => UnknownFieldHandlingTests.CollectionName;
         public override bool AutoClean => autoClean;
     }

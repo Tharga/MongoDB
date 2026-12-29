@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using ConsoleSample.SampleRepo;
@@ -162,7 +163,7 @@ internal class ListCommand : AsyncActionCommandBase
     {
         var response = await _sampleRepository.GetAsync().ToArrayAsync();
         var title = new[] { "Id", "Created" };
-        var data = response.Select(x => new[] { $"{x.Id}", x.Id.CreationTime.ToString("yyyy-MM-dd HH:mm:ss") });
+        var data = response.Select(x => new[] { $"{x.Id}", x.Id.CreationTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) });
         OutputTable(title, data);
     }
 }

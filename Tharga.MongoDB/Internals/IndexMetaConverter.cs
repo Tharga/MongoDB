@@ -66,6 +66,7 @@ internal static class IndexMetaConverter
         // Extract T from CreateIndexModel<T>
         var docType = modelType.GenericTypeArguments[0];
 
+        // ReSharper disable once PossibleNullReferenceException -- reflects on a private method of this class, which exists
         var method = typeof(IndexMetaConverter)
             .GetMethod(nameof(ConvertToMeta), BindingFlags.NonPublic | BindingFlags.Static)
             .MakeGenericMethod(docType);

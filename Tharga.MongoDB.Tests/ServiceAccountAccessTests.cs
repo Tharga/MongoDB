@@ -104,6 +104,7 @@ public class ServiceAccountAccessTests
     public void UsesServiceAccount_False_WhenNull()
     {
         MongoDbApiAccess access = null;
+        // ReSharper disable once ExpressionIsAlwaysNull -- null on purpose
         access.UsesServiceAccount().Should().BeFalse();
     }
 }

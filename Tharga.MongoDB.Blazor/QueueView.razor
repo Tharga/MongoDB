@@ -275,8 +275,10 @@
 
     private class Slot
     {
+        // ReSharper disable once UnusedAutoPropertyAccessor.Local -- read by the chart through CategoryProperty
         public int SlotIndex { get; init; }
         public int QueueCount { get; init; }
+        // ReSharper disable once UnusedAutoPropertyAccessor.Local -- read by the chart through ValueProperty
         public double WaitTimeSec { get; init; }
     }
 }

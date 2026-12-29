@@ -87,7 +87,7 @@ public class InterceptionContractTests
     {
         var interceptor = new BothPointsInterceptor();
 
-        await interceptor.BeforeCallAsync(BuildCall(InterceptionPoint.Invocation), CancellationToken.None);
+        await interceptor.BeforeCallAsync(BuildCall(), CancellationToken.None);
         await interceptor.BeforeCallAsync(BuildCall(InterceptionPoint.Enumeration), CancellationToken.None);
 
         interceptor.SeenPoints.Should().Equal(InterceptionPoint.Invocation, InterceptionPoint.Enumeration);

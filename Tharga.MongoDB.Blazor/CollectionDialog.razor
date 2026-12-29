@@ -278,12 +278,14 @@ else
 
     void OnCellRender(DataGridCellRenderEventArgs<IndexModel> args)
     {
+        // ReSharper disable once PossibleNullReferenceException -- the grid raises CellRender only for a data cell, with Column and Data set
         var cssClass = args.Column.CssClass;
         if (string.IsNullOrEmpty(cssClass)) return;
 
         if (cssClass.StartsWith("css-current"))
         {
             string color = null;
+            // ReSharper disable once PossibleNullReferenceException -- the grid raises CellRender only for a data cell, with Column and Data set
             if (args.Data.Current == null)
             {
                 color = "pink";
@@ -298,6 +300,7 @@ else
         else if (cssClass.StartsWith("css-defined"))
         {
             string color = null;
+            // ReSharper disable once PossibleNullReferenceException -- the grid raises CellRender only for a data cell, with Column and Data set
             if (args.Data.Defined == null)
             {
                 color = "pink";

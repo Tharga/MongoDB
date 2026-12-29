@@ -5,10 +5,6 @@ namespace Tharga.MongoDB.Lockable;
 
 public record Lock
 {
-    public Lock()
-    {
-    }
-
     [FlexibleGuid]
     public required Guid LockKey { get; init; }
     public required DateTime LockTime { get; init; }

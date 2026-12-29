@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using MongoDB.Bson.Serialization.Attributes;
 using Xunit;
 
+// ReSharper disable UnusedMember.Local, UnusedAutoPropertyAccessor.Local -- the shapes are read by reflection, for their schema fingerprint
 namespace Tharga.MongoDB.Tests;
 
 /// <summary>

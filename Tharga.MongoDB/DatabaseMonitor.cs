@@ -908,6 +908,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
         if (_monitorClients.Values.FirstOrDefault(x => x.ConnectionId == connectionId)?.Instance is not { } instanceId)
             return reportedSourceName;
 
+        // ReSharper disable once InconsistentlySynchronizedField -- a ConcurrentDictionary; the lock below makes the unique-name choice atomic, not the reads
         if (_instanceEffectiveSource.TryGetValue(instanceId, out var existing))
             return existing;
 
@@ -936,6 +937,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
             call = call with { SourceName = effectiveSource };
 
         _callLibrary.IngestCall(FromCallDto(call));
+        // ReSharper disable once PossibleNullReferenceException -- a null call has already thrown in FromCallDto
         LogComm(effectiveSource, CommunicationDirection.Inbound, "Call",
             $"{call.FunctionName} {call.CollectionName} ({call.Operation}){(call.Final ? "" : " [ongoing]")}");
     }
@@ -1285,9 +1287,6 @@ internal class DatabaseMonitor : IDatabaseMonitor
         CommunicationLog?.Record(sourceName, direction, messageType, summary);
     }
 
-    private string SourceForConnection(string connectionId) =>
-        connectionId == null ? null : _monitorClients.Values.FirstOrDefault(x => x.ConnectionId == connectionId)?.SourceName;
-
     public IReadOnlyList<CommunicationEvent> GetClientCommunication(string sourceName)
     {
         if (!_started) throw new InvalidOperationException($"{nameof(DatabaseMonitor)} has not been started. Call {nameof(MongoDbRegistrationExtensions.UseMongoDB)} on application start.");
@@ -1325,7 +1324,6 @@ internal class DatabaseMonitor : IDatabaseMonitor
             QueueCount = queueCount,
             ExecutingCount = executingCount,
             LastWaitTimeMs = waitTimeMs ?? 0,
-            Timestamp = DateTime.UtcNow,
         };
         _remotePoolStates[sourceName] = new[]
         {
@@ -1353,7 +1351,6 @@ internal class DatabaseMonitor : IDatabaseMonitor
             QueueCount = pools.Sum(p => p.QueueCount),
             ExecutingCount = pools.Sum(p => p.ExecutingCount),
             LastWaitTimeMs = pools.Count == 0 ? 0 : pools.Max(p => p.WaitTimeMs ?? 0),
-            Timestamp = DateTime.UtcNow,
         };
     }
 
@@ -1551,7 +1548,6 @@ internal class DatabaseMonitor : IDatabaseMonitor
         public int QueueCount { get; init; }
         public int ExecutingCount { get; init; }
         public double LastWaitTimeMs { get; init; }
-        public DateTime Timestamp { get; init; }
     }
 
     // --- API-friendly methods ---
@@ -1597,6 +1593,7 @@ internal class DatabaseMonitor : IDatabaseMonitor
             .GroupBy(c => (c.SourceName, c.Fingerprint.ConfigurationName.Value, c.Fingerprint.DatabaseName, c.Fingerprint.CollectionName, c.FunctionName))
             .Select(g =>
             {
+                // ReSharper disable once PossibleInvalidOperationException -- the calls were filtered on Elapsed.HasValue above
                 var elapsed = g.Select(c => c.Elapsed.Value.TotalMilliseconds).ToArray();
                 return new CallSummaryDto
                 {
@@ -1958,7 +1955,6 @@ internal class DatabaseMonitor : IDatabaseMonitor
                 .Distinct();
             var a = GetDynamicRegistrations(configurationNames.Select(x => new DatabaseContext { ConfigurationName = x })).ToArray();
             var b = a.GroupBy(x => x.Type).ToArray();
-            var c = b.Where(x => x.Count() > 1).ToArray();
             var d = b.Select(x => x.First());
             _dynamicLookup = d.ToDictionary(x => x.Type, x => x);
 

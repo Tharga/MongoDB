@@ -11,6 +11,7 @@ using Tharga.MongoDB.Disk;
 using Tharga.MongoDB.Monitor.Client;
 using Xunit;
 
+// ReSharper disable PrivateFieldCanBeConvertedToLocalVariable -- kept beside the other mocks the tests set up
 namespace Tharga.MongoDB.Tests;
 
 public class MonitorForwarderTests : IAsyncLifetime
