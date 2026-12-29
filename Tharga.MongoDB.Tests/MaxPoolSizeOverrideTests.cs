@@ -55,6 +55,23 @@ public class MaxPoolSizeOverrideTests
     }
 
     [Fact]
+    public void Override_KeepsTheCredentials()
+    {
+        // Driver 3.14.1 and later mask the credentials in MongoUrl.ToString(), so the URL must not be rebuilt from that text (#249).
+        var options = new DatabaseOptions
+        {
+            DefaultConfigurationName = "Aggregator",
+            MaxPoolSizeOverride = (_, _, _) => Task.FromResult(500),
+        };
+
+        var result = GetApplicator(options)(new MongoUrl("mongodb://reader:secret1@localhost:27017/Db?authSource=admin&maxPoolSize=100"));
+
+        result.MaxConnectionPoolSize.Should().Be(500);
+        result.Username.Should().Be("reader");
+        result.Password.Should().Be("secret1");
+    }
+
+    [Fact]
     public void Override_ReceivesDriverDefault_WhenConnectionStringHasNoMaxPoolSize()
     {
         var seen = 0;

@@ -46,7 +46,8 @@ internal class MongoUrlBuilderLoader : IMongoUrlBuilderLoader
         var resolved = ovr(_serviceProvider, configurationName, current).GetAwaiter().GetResult();
         if (resolved == current) return url;
 
-        return new global::MongoDB.Driver.MongoUrlBuilder(url.ToString()) { MaxConnectionPoolSize = resolved }.ToMongoUrl();
+        //NOTE: MongoUrl.Url, not ToString(), which masks the credentials from driver 3.14.1 (#249).
+        return new global::MongoDB.Driver.MongoUrlBuilder(url.Url) { MaxConnectionPoolSize = resolved }.ToMongoUrl();
     }
 
     private string GetConnectionString(DatabaseContext databaseContext, DatabaseOptions databaseOptions, IServiceProvider provider)

@@ -13,6 +13,7 @@ public class MongoDbClientProviderCacheKeyTests
     [InlineData("mongodb://user:secret@localhost:27017/Db?authSource=admin", "mongodb://user:secret@localhost:27017/Db?authSource=other")]
     [InlineData("mongodb://localhost:27017/Db", "mongodb://localhost:27017/Db?tls=true")]
     [InlineData("mongodb://localhost:27017/Db", "mongodb://localhost:27017/Db?readPreference=secondary")]
+    [InlineData("mongodb://localhost:27017/Db?proxyHost=proxy.local&proxyUsername=p&proxyPassword=one", "mongodb://localhost:27017/Db?proxyHost=proxy.local&proxyUsername=p&proxyPassword=two")]
     public void GetClient_SameClusterDifferentClientSettings_ReturnsSeparateClients(string first, string second)
     {
         var sut = new MongoDbClientProvider();
