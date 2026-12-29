@@ -734,7 +734,7 @@ When a collection is dropped (`DropCollectionAsync` or `DropIfEmptyAsync`), the 
 
 Writes wait for that assurance. The first write to a collection in a process (and the first after a drop) builds its declared indexes, and every concurrent write waits for it, so a unique index is in place before any document lands. Insert-if-missing code that relies on a unique index to let one caller win therefore also holds on a collection that does not exist yet. Before 2.22 the concurrent writes went ahead at once, and duplicates could land before the index existed (#207).
 
-To automatically register known types when using multiple types in the same collection, provide a value for `Types`.
+To automatically register known types when using multiple types in the same collection, provide a value for `Types`. See [Type hierarchies in one collection](#type-hierarchies-in-one-collection).
 
 Override `GetExceptionLogLevel` to choose how an exception from a database operation is logged. The library logs it before the exception reaches your code, so an exception you expect and handle — a duplicate-key error from a unique index used to detect a lost race, say — would otherwise show up as an Error. Return `LogLevel.None` to skip the entry. The exception is still thrown and the call still appears in the monitor. By default connection, timeout and paused-pool errors log at Warning and everything else at Error. Lockable collections can override it the same way.
 ```csharp
@@ -749,6 +749,45 @@ protected override LogLevel GetExceptionLogLevel(Exception exception, string ope
 Create `Indices` by overriding the property in your collection class.
 The list of `Indices` is applied befor the first record is added to the collection.
 It is also reviewed once every time the application starts, removing `Indices` that no longer exists and creates new ones if the code have changed.
+#### Type hierarchies in one collection
+
+A collection typed on a base type can hold a hierarchy of entity types. Every document carries its type in `_t`, and a read through the base type returns each document as the type it was written as. List the derived types in `Types`, so that they are registered before the first read.
+```csharp
+public record Animal : EntityBase { public string Name { get; init; } }
+public record Dog : Animal { public bool Barks { get; init; } public int Rank { get; init; } }
+public record Puppy : Dog { public int AgeMonths { get; init; } }
+public record Cat : Animal;
+
+public class AnimalCollection : DiskRepositoryCollectionBase<Animal>
+{
+    public AnimalCollection(IMongoDbServiceFactory mongoDbServiceFactory, ILogger<AnimalCollection> logger)
+        : base(mongoDbServiceFactory, logger)
+    {
+    }
+
+    public override IEnumerable<Type> Types => [typeof(Dog), typeof(Puppy), typeof(Cat)];
+
+    // A member of a derived type is indexed by its name.
+    public override IEnumerable<CreateIndexModel<Animal>> Indices =>
+    [
+        new(Builders<Animal>.IndexKeys.Ascending(nameof(Dog.Rank)), new CreateIndexOptions { Name = nameof(Dog.Rank) })
+    ];
+}
+```
+To read one branch of the hierarchy, give the read the derived type (2.28). It returns the documents of that type and of the types derived from it, typed as the derived type, and the filter, sort, projection and paging can use its members.
+```csharp
+var dogs = await collection.GetManyAsync<Dog>(x => x.Barks, new Options<Dog> { Sort = Builders<Dog>.Sort.Descending(x => x.Rank), Limit = 10 });
+// dogs.Items holds Dog and Puppy documents; dogs.TotalCount counts only those.
+
+await foreach (var dog in collection.GetAsync<Dog>()) { }
+var puppy = await collection.GetOneAsync<Puppy>(id); // null when the document with that id is not a Puppy
+var cats = await collection.CountAsync<Cat>();
+```
+- `GetAsync`, `GetManyAsync`, `GetOneAsync` (by id, predicate or filter) and `CountAsync` take a derived type, with a predicate or a `FilterDefinition` on it. Lockable collections have them too.
+- They go through the same monitoring, limiter, fetch size and cleaning as the other reads. The monitor shows the filter with its `_t` part.
+- A type is matched once it is registered, which the collection does for its `Types`. A document of a type that is not registered is not returned; it could not be read through the base type either.
+- The type filter is built at each call from the types registered then. The driver's own `OfType` keeps the list it found at its first call for a type, so a type registered after that is never matched by it.
+
 
 #### Index assurance modes
 

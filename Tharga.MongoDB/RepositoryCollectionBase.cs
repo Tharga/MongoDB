@@ -110,6 +110,16 @@ public abstract class RepositoryCollectionBase<TEntity, TKey> : RepositoryCollec
     public abstract Task<long> CountAsync(FilterDefinition<TEntity> filter, CancellationToken cancellationToken = default);
     public abstract Task<long> EstimatedCountAsync(CancellationToken cancellationToken = default);
 
+    public abstract IAsyncEnumerable<TDerived> GetAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, Options<TDerived> options = null, CancellationToken cancellationToken = default) where TDerived : TEntity;
+    public abstract IAsyncEnumerable<TDerived> GetAsync<TDerived>(FilterDefinition<TDerived> filter, Options<TDerived> options = null, CancellationToken cancellationToken = default) where TDerived : TEntity;
+    public abstract Task<Result<TDerived, TKey>> GetManyAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, Options<TDerived> options = null, CancellationToken cancellationToken = default) where TDerived : TEntity;
+    public abstract Task<Result<TDerived, TKey>> GetManyAsync<TDerived>(FilterDefinition<TDerived> filter, Options<TDerived> options = null, CancellationToken cancellationToken = default) where TDerived : TEntity;
+    public abstract Task<TDerived> GetOneAsync<TDerived>(TKey id, CancellationToken cancellationToken = default) where TDerived : TEntity;
+    public abstract Task<TDerived> GetOneAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, OneOption<TDerived> options = null, CancellationToken cancellationToken = default) where TDerived : TEntity;
+    public abstract Task<TDerived> GetOneAsync<TDerived>(FilterDefinition<TDerived> filter, OneOption<TDerived> options = null, CancellationToken cancellationToken = default) where TDerived : TEntity;
+    public abstract Task<long> CountAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, CancellationToken cancellationToken = default) where TDerived : TEntity;
+    public abstract Task<long> CountAsync<TDerived>(FilterDefinition<TDerived> filter, CancellationToken cancellationToken = default) where TDerived : TEntity;
+
     public abstract Task<decimal> SumAsync(Expression<Func<TEntity, decimal>> field, Expression<Func<TEntity, bool>> predicate = null, CancellationToken cancellationToken = default);
     public abstract Task<decimal> AvgAsync(Expression<Func<TEntity, decimal>> field, Expression<Func<TEntity, bool>> predicate = null, CancellationToken cancellationToken = default);
     public abstract Task<TField> MinAsync<TField>(Expression<Func<TEntity, TField>> field, Expression<Func<TEntity, bool>> predicate = null, CancellationToken cancellationToken = default);

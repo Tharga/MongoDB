@@ -649,6 +649,158 @@ public abstract class DiskRepositoryCollectionBase<TEntity, TKey> : RepositoryCo
         }, Operation.Read, cancellationToken, filter);
     }
 
+    // Reads of a derived type (#180). Each one reads the base collection with a filter on the discriminator, built by
+    // DerivedTypes at the time of the call, and deserializes the documents as TDerived. The collection's Types are
+    // registered first: otherwise the first read in a process, which runs before the collection is initiated, would
+    // not match the subtypes listed there.
+
+    public override IAsyncEnumerable<TDerived> GetAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, Options<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return GetAsync(DerivedFilter(predicate), options, cancellationToken);
+    }
+
+    public override IAsyncEnumerable<TDerived> GetAsync<TDerived>(FilterDefinition<TDerived> filter, Options<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        var pending = BeginInvocationInterception(nameof(GetAsync), Operation.Read, cancellationToken);
+        var stream = GetDerivedIteratorAsync(filter, options, cancellationToken);
+        return pending == null ? stream : PrefixAwaitAsync(pending.Value, stream);
+    }
+
+    private async IAsyncEnumerable<TDerived> GetDerivedIteratorAsync<TDerived>(FilterDefinition<TDerived> filter, Options<TDerived> options, [EnumeratorCancellation] CancellationToken cancellationToken) where TDerived : TEntity
+    {
+        options ??= new Options<TDerived>();
+
+        await EnsureAutoFetchSizeAsync();
+
+        RegisterTypes();
+        var effectiveFilter = DerivedTypes.Filter<TEntity, TDerived>(filter);
+        var findOptions = BuildDerivedFindOptions(options);
+        findOptions.BatchSize = options.FetchSize ?? FetchSize;
+
+        await foreach (var item in StreamCursorAsync(
+            nameof(GetAsync),
+            (c, ct) => c.FindAsync(effectiveFilter, findOptions, ct),
+            async (c, item) => (TDerived)await CleanEntityAsync(c, item),
+            effectiveFilter,
+            cancellationToken))
+        {
+            yield return item;
+        }
+    }
+
+    public override Task<Result<TDerived, TKey>> GetManyAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, Options<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return GetManyAsync(DerivedFilter(predicate), options, cancellationToken);
+    }
+
+    public override async Task<Result<TDerived, TKey>> GetManyAsync<TDerived>(FilterDefinition<TDerived> filter, Options<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        options ??= new Options<TDerived>();
+
+        await EnsureAutoFetchSizeAsync();
+
+        if (options.Limit == null)
+        {
+            var defaultLimit = options.FetchSize ?? FetchSize ?? 1000;
+            options = options with { Limit = defaultLimit };
+            _logger?.LogWarning("GetManyAsync called without limit. Defaulting to {limit} for collection {collection}.", defaultLimit, ProtectedCollectionName);
+        }
+
+        RegisterTypes();
+        var effectiveFilter = DerivedTypes.Filter<TEntity, TDerived>(filter);
+        var findOptions = BuildDerivedFindOptions(options);
+
+        return await ExecuteAsync(nameof(GetManyAsync), async (collection, _, ct) =>
+        {
+            var items = new List<TDerived>();
+            using (var cursor = await collection.FindAsync(effectiveFilter, findOptions, ct))
+            {
+                while (await cursor.MoveNextAsync(ct))
+                {
+                    foreach (var item in cursor.Current)
+                    {
+                        items.Add((TDerived)await CleanEntityAsync(collection, item));
+                    }
+                }
+            }
+
+            var totalCount = items.Count;
+            if (items.Count >= options.Limit || options.Skip > 0)
+            {
+                var countOptions = options.Collation == null ? null : new CountOptions { Collation = options.Collation };
+                totalCount = (int)await collection.CountDocumentsAsync(effectiveFilter, countOptions, ct);
+            }
+
+            return (new Result<TDerived, TKey> { Items = items.ToArray(), TotalCount = totalCount }, items.Count);
+        }, Operation.Read, cancellationToken, effectiveFilter);
+    }
+
+    public override Task<TDerived> GetOneAsync<TDerived>(TKey id, CancellationToken cancellationToken = default)
+    {
+        return GetOneAsync(Builders<TDerived>.Filter.Eq(x => x.Id, id), OneOption<TDerived>.SingleOrDefault, cancellationToken);
+    }
+
+    public override Task<TDerived> GetOneAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, OneOption<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        return GetOneAsync(DerivedFilter(predicate), options, cancellationToken);
+    }
+
+    public override async Task<TDerived> GetOneAsync<TDerived>(FilterDefinition<TDerived> filter, OneOption<TDerived> options = null, CancellationToken cancellationToken = default)
+    {
+        RegisterTypes();
+        var effectiveFilter = DerivedTypes.Filter<TEntity, TDerived>(filter);
+        var sort = DerivedTypes.Sort<TEntity, TDerived>(options?.Sort);
+
+        return await ExecuteAsync(nameof(GetOneAsync), async (collection, _, ct) =>
+        {
+            var findFluent = collection.Find(effectiveFilter).Sort(sort).Limit(2).As<TDerived>();
+            var item = options?.Mode switch
+            {
+                null or EMode.SingleOrDefault => await findFluent.SingleOrDefaultAsync(ct),
+                EMode.Single => await findFluent.SingleAsync(ct),
+                EMode.FirstOrDefault => await findFluent.FirstOrDefaultAsync(ct),
+                EMode.First => await findFluent.FirstAsync(ct),
+                _ => throw new ArgumentOutOfRangeException(nameof(options), options.Mode, null)
+            };
+
+            return ((TDerived)await CleanEntityAsync(collection, item), item == null ? 0 : 1);
+        }, Operation.Read, cancellationToken, effectiveFilter);
+    }
+
+    public override Task<long> CountAsync<TDerived>(Expression<Func<TDerived, bool>> predicate = null, CancellationToken cancellationToken = default)
+    {
+        return CountAsync(DerivedFilter(predicate), cancellationToken);
+    }
+
+    public override async Task<long> CountAsync<TDerived>(FilterDefinition<TDerived> filter, CancellationToken cancellationToken = default)
+    {
+        RegisterTypes();
+        var effectiveFilter = DerivedTypes.Filter<TEntity, TDerived>(filter);
+
+        return await ExecuteAsync(nameof(CountAsync), async (collection, _, ct) =>
+        {
+            var count = await collection.CountDocumentsAsync(effectiveFilter, cancellationToken: ct);
+            return (count, (int)count);
+        }, Operation.Read, cancellationToken, effectiveFilter);
+    }
+
+    private static FilterDefinition<TDerived> DerivedFilter<TDerived>(Expression<Func<TDerived, bool>> predicate) where TDerived : TEntity
+    {
+        return predicate != null ? Builders<TDerived>.Filter.Where(predicate) : FilterDefinition<TDerived>.Empty;
+    }
+
+    private static FindOptions<TEntity, TDerived> BuildDerivedFindOptions<TDerived>(Options<TDerived> options) where TDerived : TEntity
+    {
+        return new FindOptions<TEntity, TDerived>
+        {
+            Projection = DerivedTypes.Projection<TEntity, TDerived>(options.Projection),
+            Sort = DerivedTypes.Sort<TEntity, TDerived>(options.Sort),
+            Collation = options.Collation,
+            Limit = options.Limit,
+            Skip = options.Skip,
+        };
+    }
+
     public override async Task<long> EstimatedCountAsync(CancellationToken cancellationToken = default)
     {
         return await ExecuteAsync(nameof(EstimatedCountAsync), async (collection, _, ct) =>
