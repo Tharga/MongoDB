@@ -43,8 +43,9 @@ internal class RepositoryConfigurationInternal : IRepositoryConfigurationInterna
 
             var mongoUrl = result.Builder.Build(result.ConnectionStringLoader(), null);
 
-            var server = mongoUrl.ToString().TrimEnd(mongoUrl.DatabaseName);
-            mongoUrl = new MongoUrl($"{server}{databaseName}");
+            //NOTE: MongoUrl.Url, not ToString(), which masks the credentials from driver 3.14.1 (#249). The builder
+            //      sets the name, so options after it (?authSource=...) stay in place.
+            mongoUrl = new global::MongoDB.Driver.MongoUrlBuilder(mongoUrl.Url) { DatabaseName = databaseName }.ToMongoUrl();
             return result.ApplyPoolSizeOverride(mongoUrl);
         }
         else

@@ -136,7 +136,9 @@ internal class MongoDbClientProvider : IMongoDbClientProvider
     /// </summary>
     internal static string GetClientKey(MongoUrl url)
     {
-        var withoutDatabase = new global::MongoDB.Driver.MongoUrlBuilder(url.ToString()) { DatabaseName = null }.ToString();
+        //NOTE: MongoUrl.Url, not ToString(): from driver 3.14.1 ToString() masks the user, the password and other
+        //      sensitive values, so every user on a cluster would hash to the same key (#249).
+        var withoutDatabase = new global::MongoDB.Driver.MongoUrlBuilder(url.Url) { DatabaseName = null }.ToMongoUrl().Url;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(withoutDatabase)));
         return $"{GetServerKey(url)}|client={hash}";
     }
